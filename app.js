@@ -32,13 +32,9 @@
     }
   };
 
-  const TEACHER_PIN = '2569';
-  const TEACHER_UNLOCK_KEY = 'sci_p5_teacher_unlocked';
-
   // App state
   const state = {
     mode: 'student',
-    teacherUnlocked: sessionStorage.getItem(TEACHER_UNLOCK_KEY) === '1',
     selectedStudentKey: null,
     studentClassFilter: 'all',
     teacherClass: '501',
@@ -74,7 +70,6 @@
     quickClassPills: document.getElementById('quickClassPills'),
 
     teacherClassPills: document.getElementById('teacherClassPills'),
-    btnLockTeacher: document.getElementById('btnLockTeacher'),
     teacherKpis: document.getElementById('teacherKpis'),
     teacherMissingSummaryBox: document.getElementById('teacherMissingSummaryBox'),
     teacherMissingChips: document.getElementById('teacherMissingChips'),
@@ -1184,11 +1179,6 @@
       const active = t.dataset.mode === state.mode;
       t.classList.toggle('active', active);
       t.setAttribute('aria-selected', String(active));
-      if (t.dataset.mode === 'teacher') {
-        t.textContent = state.teacherUnlocked
-          ? '👩‍🏫 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)'
-          : '🔒 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)';
-      }
     });
     els.studentMode.classList.toggle('hidden', state.mode !== 'student');
     els.teacherMode.classList.toggle('hidden', state.mode !== 'teacher');
@@ -1197,69 +1187,13 @@
     }
   }
 
-  async function requestTeacherUnlock() {
-    if (state.teacherUnlocked) {
-      switchMode('teacher');
-      return;
-    }
-
-    if (window.Swal) {
-      const result = await window.Swal.fire({
-        title: '🔒 สำหรับครูผู้สอน',
-        text: 'กรุณากรอกรหัส PIN 4 หลัก เพื่อเข้าดูภาพรวมคะแนนทั้งห้อง',
-        input: 'password',
-        inputPlaceholder: 'กรอกรหัส PIN...',
-        inputAttributes: { maxlength: 10, autocapitalize: 'off', autocorrect: 'off' },
-        showCancelButton: true,
-        confirmButtonText: 'ปลดล็อก',
-        cancelButtonText: 'ยกเลิก',
-        confirmButtonColor: '#4f46e5',
-        preConfirm: (val) => {
-          if (String(val || '').trim() !== TEACHER_PIN) {
-            window.Swal.showValidationMessage('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่');
-            return false;
-          }
-          return true;
-        }
-      });
-      if (result.isConfirmed) {
-        state.teacherUnlocked = true;
-        sessionStorage.setItem(TEACHER_UNLOCK_KEY, '1');
-        switchMode('teacher');
-        notifyToast('success', 'ปลดล็อกโหมดครูผู้สอนแล้ว');
-      }
-    } else {
-      const val = prompt('กรุณากรอกรหัส PIN สำหรับครูผู้สอน:');
-      if (val === TEACHER_PIN) {
-        state.teacherUnlocked = true;
-        sessionStorage.setItem(TEACHER_UNLOCK_KEY, '1');
-        switchMode('teacher');
-      } else if (val !== null) {
-        alert('รหัส PIN ไม่ถูกต้อง');
-      }
-    }
-  }
-
   // Event listeners
   function bindEvents() {
     els.modeTabs.forEach(tab => {
       tab.addEventListener('click', () => {
-        if (tab.dataset.mode === 'teacher') {
-          requestTeacherUnlock();
-        } else {
-          switchMode('student');
-        }
+        switchMode(tab.dataset.mode);
       });
     });
-
-    if (els.btnLockTeacher) {
-      els.btnLockTeacher.addEventListener('click', () => {
-        state.teacherUnlocked = false;
-        sessionStorage.removeItem(TEACHER_UNLOCK_KEY);
-        switchMode('student');
-        notifyToast('info', 'ล็อกหน้าครูผู้สอนแล้ว');
-      });
-    }
 
     if (els.btnResetMissingChip) {
       els.btnResetMissingChip.addEventListener('click', () => {
