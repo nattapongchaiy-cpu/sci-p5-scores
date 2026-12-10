@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบตรวจสอบการส่งงานและคะแนนเก็บ | วิทยาศาสตร์ ป.5 เทอม 2/2569</title>
+
+  <!-- Google Font: Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Sarabun', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="font-sans text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay no-print" aria-live="polite" role="status">
+    <div class="loading-box sheen-card">
+      <div class="loading-orbit">
+        <span class="loading-rocket">🚀</span>
+        <div class="loading-ring"></div>
+      </div>
+      <h3 class="text-lg font-bold text-indigo-950 mt-3" id="loadingTitle">กำลังเตรียมข้อมูลคะแนน...</h3>
+      <p class="text-sm text-slate-600 mt-1" id="loadingSubtitle">โปรดรอสักครู่ ระบบกำลังโหลดข้อมูลวิทยาศาสตร์ ป.5 ✨</p>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="topbar no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+      <div class="glass-header sheen-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 px-5 py-4">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center text-3xl shadow-lg shadow-indigo-500/30 shrink-0 float-slow" aria-hidden="true">
+            🚀
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-xl sm:text-2xl font-extrabold text-indigo-950 tracking-tight leading-snug">
+                ระบบตรวจสอบการส่งงานและคะแนนเก็บ
+              </h1>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-400 text-white shadow-sm">
+                ✨ ป.5 เทอม 2/2569
+              </span>
+            </div>
+            <p class="text-sm text-slate-600 font-medium mt-0.5" id="appSubtitle">
+              🧪 วิชาวิทยาศาสตร์ ป.5 • แหล่งน้ำ 💧 ดาวบนท้องฟ้า 🌟 สิ่งมีชีวิต 🌿
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-indigo-50/90 text-indigo-900 border border-indigo-200/80 shadow-sm" id="updatedAtBadge">
+            🕒 อัปเดตล่าสุด: -
+          </span>
+          <button type="button" class="soft-btn soft-btn-sync" id="btnLiveSync" title="ดึงข้อมูลล่าสุดจาก Google Sheets">
+            <span>🔄</span>
+            <span>ซิงก์ออนไลน์</span>
+          </button>
+          <a class="soft-btn soft-btn-sheet" id="btnOpenSheet" href="#" target="_blank" rel="noopener noreferrer">
+            <span>📊</span>
+            <span>เปิด Google Sheets</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-12 flex-1 relative z-10">
+    <!-- Mode Switcher -->
+    <nav class="flex justify-center sm:justify-start mb-5 no-print" role="tablist" aria-label="โหมดการใช้งาน">
+      <div class="glass-tabs inline-flex flex-wrap gap-2 p-1.5 w-full sm:w-auto">
+        <button type="button" class="mode-tab active flex-1 sm:flex-initial" data-mode="student" role="tab" aria-selected="true">
+          🧑‍🚀 ตรวจสอบรายบุคคล (นักเรียน / ผู้ปกครอง)
+        </button>
+        <button type="button" class="mode-tab flex-1 sm:flex-initial" data-mode="teacher" role="tab" aria-selected="false">
+          👩‍🏫 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)
+        </button>
+      </div>
+    </nav>
+
+    <!-- MODE 1: STUDENT / PARENT LOOKUP -->
+    <section id="studentMode" class="mode-panel active space-y-5">
+      <div class="glass-card sheen-card no-print">
+        <div class="topic-banner banner-search px-5 sm:px-6 py-4 rounded-t-[20px]">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl sm:text-3xl drop-shadow-sm">🔭</span>
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white leading-tight">ค้นหาข้อมูลการส่งงานและคะแนนเก็บ</h2>
+              <p class="text-xs sm:text-sm text-white/90 mt-0.5">
+                พิมพ์ <strong class="underline decoration-white/60">เลขประจำตัวนักเรียน</strong> (เช่น <code class="bg-white/25 px-1.5 py-0.5 rounded-lg font-bold text-white">09700</code>) หรือ <strong>ชื่อ-นามสกุล</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg pointer-events-none">🔍</span>
+              <input
+                type="text"
+                id="studentSearchInput"
+                class="w-full pl-11 pr-10 py-3 rounded-2xl bg-white border-2 border-indigo-100 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/50 outline-none text-base font-medium text-slate-800 shadow-sm transition"
+                placeholder="พิมพ์เลขประจำตัว หรือ ชื่อ-นามสกุลนักเรียน..."
+                autocomplete="off"
+              />
+              <button type="button" class="clear-btn hidden" id="btnClearStudentSearch" aria-label="ล้างคำค้นหา">✕</button>
+            </div>
+            <select id="studentClassFilter" class="px-4 py-3 rounded-2xl bg-white border-2 border-indigo-100 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/50 outline-none text-sm sm:text-base font-semibold text-slate-700 shadow-sm cursor-pointer transition" aria-label="เลือกห้องเรียน">
+              <option value="all">🏫 ทุกห้อง (ป.5/1 - ป.5/7)</option>
+            </select>
+          </div>
+          <div id="studentSuggestions" class="suggestions-list hidden" role="listbox"></div>
+        </div>
+      </div>
+
+      <div id="studentReportContainer">
+        <div class="glass-card sheen-card p-8 sm:p-10 text-center">
+          <div class="inline-flex items-center justify-center gap-3 text-4xl sm:text-5xl mb-3">
+            <span class="float-slow">💧</span>
+            <span class="float-slow" style="animation-delay:0.4s">🪐</span>
+            <span class="float-slow" style="animation-delay:0.8s">🦋</span>
+          </div>
+          <h3 class="text-xl font-extrabold text-indigo-950">พร้อมออกสำรวจคะแนนวิทยาศาสตร์ ป.5 แล้ว!</h3>
+          <p class="text-slate-600 text-sm sm:text-base max-w-xl mx-auto mt-1.5 mb-5">
+            พิมพ์เลขประจำตัวหรือชื่อนักเรียนในช่องด้านบน หรือกดเลือกห้องเรียนด้านล่างเพื่อดูรายชื่อนักเรียนทั้งหมดในห้อง
+          </p>
+          <div class="flex flex-wrap justify-center gap-2.5" id="quickClassPills"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: TEACHER DASHBOARD -->
+    <section id="teacherMode" class="mode-panel hidden space-y-5">
+      <!-- Class Pills -->
+      <div class="glass-card p-3.5 no-print">
+        <div class="flex items-center gap-2 flex-wrap" id="teacherClassPills"></div>
+      </div>
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="teacherKpis"></div>
+
+      <!-- Filters & Actions -->
+      <div class="glass-card sheen-card overflow-hidden no-print">
+        <div class="topic-banner banner-teacher px-5 py-3 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2 text-white font-bold text-base">
+            <span>🎯</span>
+            <span>ตัวกรองข้อมูลและจัดการรายชื่อนักเรียน</span>
+          </div>
+          <div class="text-xs sm:text-sm font-semibold text-white/95 bg-white/20 px-3 py-1 rounded-full" id="teacherTableMeta">แสดง 0 คน</div>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔍</span>
+              <input
+                type="text"
+                id="teacherSearchInput"
+                class="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-medium shadow-sm transition"
+                placeholder="ค้นหาชื่อ / เลขประจำตัว..."
+                autocomplete="off"
+              />
+            </div>
+            <select id="teacherUnitFilter" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-semibold text-slate-700 shadow-sm cursor-pointer" aria-label="กรองตามหน่วยการเรียนรู้">
+              <option value="all">📚 แสดงทุกหน่วย (5, 6, 7)</option>
+              <option value="5">💧 เฉพาะ หน่วยที่ 5 แหล่งน้ำและลมฟ้าอากาศ</option>
+              <option value="6">🌟 เฉพาะ หน่วยที่ 6 ดาวบนท้องฟ้า</option>
+              <option value="7">🌿 เฉพาะ หน่วยที่ 7 สิ่งมีชีวิตกับสิ่งแวดล้อม</option>
+            </select>
+            <select id="teacherStatusFilter" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-semibold text-slate-700 shadow-sm cursor-pointer" aria-label="กรองตามสถานะการส่งงาน">
+              <option value="all">📌 สถานะ: ทั้งหมด</option>
+              <option value="missing">⚠️ ค้างส่งอย่างน้อย 1 ชิ้น</option>
+              <option value="complete">✅ ส่งครบทุกชิ้น (งานที่เปิดแล้ว)</option>
+              <option value="none">❗ ยังไม่ส่งเลย</option>
+            </select>
+            <select id="teacherMissingItemFilter" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-semibold text-slate-700 shadow-sm cursor-pointer" aria-label="กรองตามชิ้นงานที่ค้างส่ง">
+              <option value="all">📝 ชิ้นงานที่ค้าง: ทุกชิ้น</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70">
+            <div class="flex items-center gap-3 flex-wrap text-xs sm:text-sm text-slate-600 font-medium">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ส่งแล้ว</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> ค้างส่ง</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span> ยังไม่เริ่ม</span>
+              <span class="text-indigo-700 font-semibold">💡 คลิกที่รายชื่อเพื่อดูรายงานแบบละเอียด</span>
+            </div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button type="button" class="soft-btn soft-btn-line" id="btnCopyMissingList">
+                <span>📋</span>
+                <span>คัดลอกรายชื่อคนค้างส่ง (LINE)</span>
+              </button>
+              <button type="button" class="soft-btn soft-btn-csv" id="btnExportCsv">
+                <span>⬇️</span>
+                <span>ดาวน์โหลด CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <div class="glass-card overflow-hidden">
+        <div class="table-scroll">
+          <table class="score-table" id="teacherScoreTable">
+            <thead id="teacherTableHead"></thead>
+            <tbody id="teacherTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer relative z-10">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="glass-footer inline-block px-6 py-2.5 rounded-2xl">
+        <p class="text-sm font-semibold text-indigo-950">© 2026 Copyright | พัฒนาโดย "นัฐพงษ์ ไชยชาติ"</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Student Detail Modal (from Teacher Mode) -->
+  <div id="studentModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="topic-banner banner-search px-5 py-3.5 flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+          <span>🪪</span>
+          <span>รายละเอียดการส่งงานและคะแนนรายบุคคล</span>
+        </h3>
+        <button type="button" class="w-9 h-9 rounded-2xl bg-white/25 hover:bg-white/40 text-white font-bold flex items-center justify-center transition cursor-pointer" id="btnCloseModal" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+      <div class="modal-body" id="studentModalBody"></div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
