@@ -32,9 +32,13 @@
     }
   };
 
+  const TEACHER_PIN = '2569';
+  const TEACHER_UNLOCK_KEY = 'sci_p5_teacher_unlocked';
+
   // App state
   const state = {
     mode: 'student',
+    teacherUnlocked: sessionStorage.getItem(TEACHER_UNLOCK_KEY) === '1',
     selectedStudentKey: null,
     studentClassFilter: 'all',
     teacherClass: '501',
@@ -42,6 +46,8 @@
     teacherUnit: 'all',
     teacherStatus: 'all',
     teacherMissingItem: 'all',
+    teacherSort: { key: 'no', dir: 'asc' },
+    teacherViewMode: window.innerWidth < 768 ? 'cards' : 'table',
     activeAssignmentsByClass: {}
   };
 
@@ -68,14 +74,21 @@
     quickClassPills: document.getElementById('quickClassPills'),
 
     teacherClassPills: document.getElementById('teacherClassPills'),
+    btnLockTeacher: document.getElementById('btnLockTeacher'),
     teacherKpis: document.getElementById('teacherKpis'),
+    teacherMissingSummaryBox: document.getElementById('teacherMissingSummaryBox'),
+    teacherMissingChips: document.getElementById('teacherMissingChips'),
+    btnResetMissingChip: document.getElementById('btnResetMissingChip'),
     teacherSearchInput: document.getElementById('teacherSearchInput'),
     teacherUnitFilter: document.getElementById('teacherUnitFilter'),
     teacherStatusFilter: document.getElementById('teacherStatusFilter'),
     teacherMissingItemFilter: document.getElementById('teacherMissingItemFilter'),
     teacherTableMeta: document.getElementById('teacherTableMeta'),
+    btnToggleTeacherView: document.getElementById('btnToggleTeacherView'),
+    teacherTableWrapper: document.getElementById('teacherTableWrapper'),
     teacherTableHead: document.getElementById('teacherTableHead'),
     teacherTableBody: document.getElementById('teacherTableBody'),
+    teacherCardGrid: document.getElementById('teacherCardGrid'),
     btnCopyMissingList: document.getElementById('btnCopyMissingList'),
     btnExportCsv: document.getElementById('btnExportCsv'),
 
@@ -602,6 +615,157 @@
     });
   }
 
+  function sortStudentsList(students) {
+    const { key, dir } = state.teacherSort;
+    const mul = dir === 'asc' ? 1 : -1;
+    return [...students].sort((a, b) => {
+      if (key === 'no') {
+        if (a.classId !== b.classId) return a.classId.localeCompare(b.classId) * mul;
+        return (a.no - b.no) * mul;
+      }
+      if (key === 'name') {
+        return a.name.localeCompare(b.name, 'th') * mul;
+      }
+      if (key === 'submitted') {
+        return (getStudentStats(a).submitted - getStudentStats(b).submitted) * mul;
+      }
+      if (key === 'missing') {
+        return (getStudentStats(a).missing - getStudentStats(b).missing) * mul;
+      }
+      if (key === 'total') {
+        return (getStudentStats(a).totalScore - getStudentStats(b).totalScore) * mul;
+      }
+      const va = hasScore(a.scores[key]) ? Number(a.scores[key]) : -1;
+      const vb = hasScore(b.scores[key]) ? Number(b.scores[key]) : -1;
+      return (va - vb) * mul;
+    });
+  }
+
+  function sortIcon(colKey) {
+    if (state.teacherSort.key !== colKey) return '<span class="sort-ind opacity-40">⇅</span>';
+    return `<span class="sort-ind">${state.teacherSort.dir === 'asc' ? '▲' : '▼'}</span>`;
+  }
+
+  function renderTeacherMissingChips(classScope) {
+    if (!els.teacherMissingChips) return;
+    const visibleAssignments = state.teacherUnit === 'all'
+      ? DATA.assignments
+      : DATA.assignments.filter(a => String(a.unit) === state.teacherUnit);
+
+    const chips = [];
+    visibleAssignments.forEach(a => {
+      const isActive = state.teacherClass === 'all'
+        ? DATA.classes.some(c => state.activeAssignmentsByClass[c.id]?.has(a.key))
+        : state.activeAssignmentsByClass[state.teacherClass]?.has(a.key);
+      if (!isActive) return;
+
+      let missingCount = 0;
+      classScope.forEach(s => {
+        const activeSet = state.activeAssignmentsByClass[s.classId] || new Set();
+        if (activeSet.has(a.key) && !hasScore(s.scores[a.key])) missingCount++;
+      });
+
+      const icon = UNIT_META[a.unit]?.itemIcons?.[a.label] || '📌';
+      const activeCls = state.teacherMissingItem === a.key ? 'active' : '';
+      const zeroCls = missingCount === 0 ? 'is-zero' : '';
+      chips.push(`
+        <button type="button" class="missing-chip ${activeCls} ${zeroCls}" data-missing-key="${a.key}">
+          <span>${icon}</span>
+          <span>${escapeHtml(a.unitName)}: ${escapeHtml(a.label)}</span>
+          <span class="missing-chip-count">${missingCount === 0 ? 'ครบ' : `ค้าง ${missingCount}`}</span>
+        </button>
+      `);
+    });
+
+    if (chips.length === 0) {
+      els.teacherMissingChips.innerHTML = '<span class="text-xs sm:text-sm text-slate-500">ยังไม่มีชิ้นงานที่เปิดกรอกคะแนนในหน่วยที่เลือก</span>';
+    } else {
+      els.teacherMissingChips.innerHTML = chips.join('');
+    }
+
+    if (els.btnResetMissingChip) {
+      els.btnResetMissingChip.classList.toggle('hidden', state.teacherMissingItem === 'all');
+    }
+
+    els.teacherMissingChips.querySelectorAll('.missing-chip[data-missing-key]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.missingKey;
+        state.teacherMissingItem = state.teacherMissingItem === key ? 'all' : key;
+        els.teacherMissingItemFilter.value = state.teacherMissingItem;
+        renderTeacherView();
+      });
+    });
+  }
+
+  function updateTeacherViewModeUI() {
+    const isCards = state.teacherViewMode === 'cards';
+    if (els.teacherTableWrapper) els.teacherTableWrapper.classList.toggle('hidden', isCards);
+    if (els.teacherCardGrid) els.teacherCardGrid.classList.toggle('hidden', !isCards);
+    if (els.btnToggleTeacherView) {
+      els.btnToggleTeacherView.innerHTML = isCards
+        ? '<span>📊</span><span>มุมมองตาราง</span>'
+        : '<span>🗂️</span><span>มุมมองการ์ด</span>';
+    }
+  }
+
+  function renderTeacherCards(filtered) {
+    if (!els.teacherCardGrid) return;
+    if (filtered.length === 0) {
+      els.teacherCardGrid.innerHTML = `
+        <div class="glass-card p-8 text-center text-slate-500 font-semibold col-span-full">
+          😢 ไม่พบข้อมูลนักเรียนตามเงื่อนไขที่เลือก
+        </div>`;
+      return;
+    }
+
+    els.teacherCardGrid.innerHTML = filtered.map(s => {
+      const st = getStudentStats(s);
+      const avatar = s.gender === 'ญ' ? '👧' : '👦';
+      const missingChips = st.missing > 0
+        ? st.missingItems.map(a => `<span class="px-2 py-0.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(a.unitName)}-${escapeHtml(a.label)}</span>`).join('')
+        : '<span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✅ ส่งครบทุกชิ้นแล้ว</span>';
+
+      return `
+        <div class="glass-card sheen-card p-4 cursor-pointer hover:scale-[1.01] transition" data-key="${escapeHtml(studentKey(s))}">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${avatar}</span>
+              <div>
+                <div class="font-extrabold text-slate-800 leading-snug">${escapeHtml(s.name)}</div>
+                <div class="text-xs text-slate-500 font-semibold">${escapeHtml(s.classLabel)} • เลขที่ ${s.no} • รหัส ${escapeHtml(s.studentId)}</div>
+              </div>
+            </div>
+            <span class="status-pill ${st.missing > 0 ? 'status-missing' : 'status-submitted'} text-xs">
+              ${st.missing > 0 ? `ค้าง ${st.missing}` : 'ครบ'}
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center bg-slate-50 rounded-xl p-2 border border-slate-200/80 mb-3">
+            <div>
+              <div class="text-[11px] text-slate-500 font-semibold">ส่งแล้ว</div>
+              <div class="text-sm font-extrabold text-emerald-600">${st.submitted}/${st.activeTotal}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500 font-semibold">ค้างส่ง</div>
+              <div class="text-sm font-extrabold ${st.missing > 0 ? 'text-rose-600' : 'text-emerald-600'}">${st.missing}</div>
+            </div>
+            <div>
+              <div class="text-[11px] text-slate-500 font-semibold">คะแนนรวม</div>
+              <div class="text-sm font-extrabold text-indigo-700">${st.totalScore}</div>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">${missingChips}</div>
+        </div>
+      `;
+    }).join('');
+
+    els.teacherCardGrid.querySelectorAll('[data-key]').forEach(card => {
+      card.addEventListener('click', () => {
+        const found = DATA.students.find(s => studentKey(s) === card.dataset.key);
+        if (found) openStudentModal(found);
+      });
+    });
+  }
+
   function renderTeacherView() {
     const classScope = state.teacherClass === 'all'
       ? DATA.students
@@ -665,12 +829,19 @@
       </div>
     `;
 
+    renderTeacherMissingChips(classScope);
+    updateTeacherViewModeUI();
+
+    const filtered = sortStudentsList(getFilteredTeacherStudents());
+    els.teacherTableMeta.textContent = `แสดง ${filtered.length} จาก ${classScope.length} คน`;
+    renderTeacherCards(filtered);
+
     const visibleAssignments = state.teacherUnit === 'all'
       ? DATA.assignments
       : DATA.assignments.filter(a => String(a.unit) === state.teacherUnit);
 
     const showClassCol = state.teacherClass === 'all';
-    const fixedCols = showClassCol ? 4 : 3;
+    const nonStickyCols = showClassCol ? 2 : 1; // รหัส + (optional ห้อง)
 
     const unitGroups = [];
     visibleAssignments.forEach(a => {
@@ -688,29 +859,40 @@
 
     els.teacherTableHead.innerHTML = `
       <tr class="unit-header-row">
-        <th colspan="${fixedCols}" class="th-info">🧑‍🎓 ข้อมูลนักเรียน</th>
+        <th colspan="2" class="th-info sticky-info">🧑‍🎓 รายชื่อนักเรียน</th>
+        <th colspan="${nonStickyCols}" class="th-info">รหัส</th>
         ${unitGroups.map(g => `<th colspan="${g.count}" class="${g.thClass}">${escapeHtml(g.name)}</th>`).join('')}
         <th colspan="3" class="th-summary">🏆 สรุป</th>
       </tr>
       <tr class="sub-header-row">
+        <th class="col-no sticky-col-1 sortable" data-sort="no">ที่ ${sortIcon('no')}</th>
+        <th class="col-name sticky-col-2 sortable" data-sort="name">ชื่อ-นามสกุล ${sortIcon('name')}</th>
         ${showClassCol ? '<th>ห้อง</th>' : ''}
-        <th>ที่</th>
         <th>รหัส</th>
-        <th class="col-name">ชื่อ-นามสกุล</th>
-        ${visibleAssignments.map(a => `<th>${escapeHtml(a.label)}${hasMaxScore(a) ? `<div class="th-max">(${a.maxScore})</div>` : ''}</th>`).join('')}
-        <th>ส่งแล้ว</th>
-        <th>ค้างส่ง</th>
-        <th>รวม${totalVisibleMax > 0 ? `<div class="th-max">(${totalVisibleMax})</div>` : ''}</th>
+        ${visibleAssignments.map(a => `<th class="sortable" data-sort="${a.key}">${escapeHtml(a.label)}${sortIcon(a.key)}${hasMaxScore(a) ? `<div class="th-max">(${a.maxScore})</div>` : ''}</th>`).join('')}
+        <th class="sortable" data-sort="submitted">ส่งแล้ว ${sortIcon('submitted')}</th>
+        <th class="sortable" data-sort="missing">ค้างส่ง ${sortIcon('missing')}</th>
+        <th class="sortable" data-sort="total">รวม ${sortIcon('total')}${totalVisibleMax > 0 ? `<div class="th-max">(${totalVisibleMax})</div>` : ''}</th>
       </tr>
     `;
 
-    const filtered = getFilteredTeacherStudents();
-    els.teacherTableMeta.textContent = `แสดง ${filtered.length} จาก ${classScope.length} คน`;
+    els.teacherTableHead.querySelectorAll('th.sortable').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (state.teacherSort.key === key) {
+          state.teacherSort.dir = state.teacherSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.teacherSort.key = key;
+          state.teacherSort.dir = (key === 'no' || key === 'name') ? 'asc' : 'desc';
+        }
+        renderTeacherView();
+      });
+    });
 
     if (filtered.length === 0) {
       els.teacherTableBody.innerHTML = `
         <tr>
-          <td colspan="${fixedCols + visibleAssignments.length + 3}" class="py-10 text-slate-500 font-semibold">
+          <td colspan="${2 + nonStickyCols + visibleAssignments.length + 3}" class="py-10 text-slate-500 font-semibold">
             😢 ไม่พบข้อมูลนักเรียนตามเงื่อนไขที่เลือก
           </td>
         </tr>
@@ -738,10 +920,10 @@
 
       return `
         <tr data-key="${escapeHtml(studentKey(s))}">
+          <td class="col-no sticky-col-1 font-semibold text-slate-600">${s.no}</td>
+          <td class="col-name sticky-col-2"><strong class="text-slate-800">${escapeHtml(s.name)}</strong></td>
           ${showClassCol ? `<td><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">${escapeHtml(s.classLabel)}</span></td>` : ''}
-          <td class="font-semibold text-slate-600">${s.no}</td>
           <td class="font-semibold text-slate-600">${escapeHtml(s.studentId)}</td>
-          <td class="col-name"><strong class="text-slate-800">${escapeHtml(s.name)}</strong></td>
           ${scoreCells}
           <td class="font-semibold">${st.submitted}/${st.activeTotal}</td>
           <td>${missingBadge}</td>
@@ -993,23 +1175,103 @@
     }
   }
 
+  function switchMode(targetMode) {
+    state.mode = targetMode;
+    els.modeTabs.forEach(t => {
+      const active = t.dataset.mode === state.mode;
+      t.classList.toggle('active', active);
+      t.setAttribute('aria-selected', String(active));
+      if (t.dataset.mode === 'teacher') {
+        t.textContent = state.teacherUnlocked
+          ? '👩‍🏫 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)'
+          : '🔒 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)';
+      }
+    });
+    els.studentMode.classList.toggle('hidden', state.mode !== 'student');
+    els.teacherMode.classList.toggle('hidden', state.mode !== 'teacher');
+    if (state.mode === 'teacher') {
+      renderTeacherView();
+    }
+  }
+
+  async function requestTeacherUnlock() {
+    if (state.teacherUnlocked) {
+      switchMode('teacher');
+      return;
+    }
+
+    if (window.Swal) {
+      const result = await window.Swal.fire({
+        title: '🔒 สำหรับครูผู้สอน',
+        text: 'กรุณากรอกรหัส PIN 4 หลัก เพื่อเข้าดูภาพรวมคะแนนทั้งห้อง',
+        input: 'password',
+        inputPlaceholder: 'กรอกรหัส PIN...',
+        inputAttributes: { maxlength: 10, autocapitalize: 'off', autocorrect: 'off' },
+        showCancelButton: true,
+        confirmButtonText: 'ปลดล็อก',
+        cancelButtonText: 'ยกเลิก',
+        confirmButtonColor: '#4f46e5',
+        preConfirm: (val) => {
+          if (String(val || '').trim() !== TEACHER_PIN) {
+            window.Swal.showValidationMessage('รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่');
+            return false;
+          }
+          return true;
+        }
+      });
+      if (result.isConfirmed) {
+        state.teacherUnlocked = true;
+        sessionStorage.setItem(TEACHER_UNLOCK_KEY, '1');
+        switchMode('teacher');
+        notifyToast('success', 'ปลดล็อกโหมดครูผู้สอนแล้ว');
+      }
+    } else {
+      const val = prompt('กรุณากรอกรหัส PIN สำหรับครูผู้สอน:');
+      if (val === TEACHER_PIN) {
+        state.teacherUnlocked = true;
+        sessionStorage.setItem(TEACHER_UNLOCK_KEY, '1');
+        switchMode('teacher');
+      } else if (val !== null) {
+        alert('รหัส PIN ไม่ถูกต้อง');
+      }
+    }
+  }
+
   // Event listeners
   function bindEvents() {
     els.modeTabs.forEach(tab => {
       tab.addEventListener('click', () => {
-        state.mode = tab.dataset.mode;
-        els.modeTabs.forEach(t => {
-          const active = t.dataset.mode === state.mode;
-          t.classList.toggle('active', active);
-          t.setAttribute('aria-selected', String(active));
-        });
-        els.studentMode.classList.toggle('hidden', state.mode !== 'student');
-        els.teacherMode.classList.toggle('hidden', state.mode !== 'teacher');
-        if (state.mode === 'teacher') {
-          renderTeacherView();
+        if (tab.dataset.mode === 'teacher') {
+          requestTeacherUnlock();
+        } else {
+          switchMode('student');
         }
       });
     });
+
+    if (els.btnLockTeacher) {
+      els.btnLockTeacher.addEventListener('click', () => {
+        state.teacherUnlocked = false;
+        sessionStorage.removeItem(TEACHER_UNLOCK_KEY);
+        switchMode('student');
+        notifyToast('info', 'ล็อกหน้าครูผู้สอนแล้ว');
+      });
+    }
+
+    if (els.btnResetMissingChip) {
+      els.btnResetMissingChip.addEventListener('click', () => {
+        state.teacherMissingItem = 'all';
+        els.teacherMissingItemFilter.value = 'all';
+        renderTeacherView();
+      });
+    }
+
+    if (els.btnToggleTeacherView) {
+      els.btnToggleTeacherView.addEventListener('click', () => {
+        state.teacherViewMode = state.teacherViewMode === 'table' ? 'cards' : 'table';
+        updateTeacherViewModeUI();
+      });
+    }
 
     els.studentSearchInput.addEventListener('input', renderStudentSuggestions);
     els.studentSearchInput.addEventListener('focus', renderStudentSuggestions);
