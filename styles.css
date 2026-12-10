@@ -775,6 +775,68 @@ body {
   font-weight: 700 !important;
 }
 
+/* Student Class Roster Buttons (tap by student number on mobile) */
+.roster-btn {
+  font-family: 'Sarabun', sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1.5px solid #e2e8f0;
+  background: rgba(255, 255, 255, 0.96);
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  transition: all 0.15s ease;
+}
+
+.roster-btn:hover {
+  border-color: #818cf8;
+  background: #eef2ff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(99, 102, 241, 0.16);
+}
+
+.roster-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-weight: 800;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+/* Urgent Missing Checklist Card */
+.missing-checklist-card {
+  border-radius: 20px;
+  padding: 16px 18px;
+  background: linear-gradient(135deg, #fff1f2 0%, #fff7ed 100%);
+  border: 2px solid #fda4af;
+  box-shadow: 0 6px 18px rgba(244, 63, 94, 0.12);
+}
+
+.missing-task-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #fecdd3;
+  color: #be123c;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.08);
+}
+
 /* Footer */
 .site-footer {
   text-align: center;
