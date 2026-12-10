@@ -91,7 +91,7 @@
           🧑‍🚀 ตรวจสอบรายบุคคล (นักเรียน / ผู้ปกครอง)
         </button>
         <button type="button" class="mode-tab flex-1 sm:flex-initial" data-mode="teacher" role="tab" aria-selected="false">
-          👩‍🏫 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)
+          🔒 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)
         </button>
       </div>
     </nav>
@@ -150,13 +150,29 @@
 
     <!-- MODE 2: TEACHER DASHBOARD -->
     <section id="teacherMode" class="mode-panel hidden space-y-5">
-      <!-- Class Pills -->
-      <div class="glass-card p-3.5 no-print">
+      <!-- Class Pills + Lock Button -->
+      <div class="glass-card p-3.5 no-print flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 flex-wrap" id="teacherClassPills"></div>
+        <button type="button" class="soft-btn soft-btn-white text-xs sm:text-sm py-2 px-3.5" id="btnLockTeacher" title="ล็อกโหมดครูผู้สอน">
+          <span>🔒</span>
+          <span>ล็อกหน้าครู</span>
+        </button>
       </div>
 
       <!-- KPI Summary Cards -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="teacherKpis"></div>
+
+      <!-- Missing-by-Assignment Summary Chips -->
+      <div class="glass-card sheen-card p-4 no-print" id="teacherMissingSummaryBox">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+          <div class="text-sm font-extrabold text-indigo-950 flex items-center gap-2">
+            <span>📌</span>
+            <span>สรุปจำนวนคนค้างส่งแยกตามชิ้นงาน (คลิกเพื่อกรองทันที)</span>
+          </div>
+          <button type="button" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 hidden cursor-pointer" id="btnResetMissingChip">✕ ล้างตัวกรองชิ้นงาน</button>
+        </div>
+        <div class="flex flex-wrap gap-2" id="teacherMissingChips"></div>
+      </div>
 
       <!-- Filters & Actions -->
       <div class="glass-card sheen-card overflow-hidden no-print">
@@ -205,6 +221,10 @@
               <span class="text-indigo-700 font-semibold">💡 คลิกที่รายชื่อเพื่อดูรายงานแบบละเอียด</span>
             </div>
             <div class="flex items-center gap-2.5 flex-wrap">
+              <button type="button" class="soft-btn soft-btn-white" id="btnToggleTeacherView" title="สลับมุมมองตาราง / การ์ด">
+                <span>🗂️</span>
+                <span>มุมมองการ์ด</span>
+              </button>
               <button type="button" class="soft-btn soft-btn-line" id="btnCopyMissingList">
                 <span>📋</span>
                 <span>คัดลอกรายชื่อคนค้างส่ง (LINE)</span>
@@ -219,7 +239,7 @@
       </div>
 
       <!-- Data Table -->
-      <div class="glass-card overflow-hidden">
+      <div class="glass-card overflow-hidden" id="teacherTableWrapper">
         <div class="table-scroll">
           <table class="score-table" id="teacherScoreTable">
             <thead id="teacherTableHead"></thead>
@@ -227,6 +247,9 @@
           </table>
         </div>
       </div>
+
+      <!-- Mobile / Card View -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 hidden" id="teacherCardGrid"></div>
     </section>
   </main>
 
