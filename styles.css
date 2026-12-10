@@ -563,10 +563,128 @@ body {
   margin-top: 1px;
 }
 
+.score-table th.col-no,
+.score-table td.col-no {
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+}
+
 .score-table th.col-name,
 .score-table td.col-name {
   text-align: left;
-  min-width: 205px;
+  min-width: 195px;
+}
+
+/* Sticky Left Columns (ที่ + ชื่อ-นามสกุล) for easy horizontal scrolling */
+.score-table th.sticky-col-1,
+.score-table td.sticky-col-1 {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+}
+
+.score-table th.sticky-col-2,
+.score-table td.sticky-col-2 {
+  position: sticky;
+  left: 48px;
+  z-index: 3;
+  box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.14);
+}
+
+.score-table thead tr.unit-header-row th.sticky-info {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  box-shadow: 4px 0 10px -4px rgba(15, 23, 42, 0.25);
+}
+
+.score-table thead tr.sub-header-row th.sticky-col-1,
+.score-table thead tr.sub-header-row th.sticky-col-2 {
+  z-index: 5;
+  background: #f8fafc;
+}
+
+.score-table tbody tr td.sticky-col-1,
+.score-table tbody tr td.sticky-col-2 {
+  background: #ffffff;
+}
+
+.score-table tbody tr:nth-child(even) td.sticky-col-1,
+.score-table tbody tr:nth-child(even) td.sticky-col-2 {
+  background: #f8fafc;
+}
+
+.score-table tbody tr:hover td.sticky-col-1,
+.score-table tbody tr:hover td.sticky-col-2 {
+  background: #eef2ff;
+}
+
+/* Sortable Column Headers */
+.score-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.14s ease;
+}
+
+.score-table th.sortable:hover {
+  background: #e0e7ff !important;
+}
+
+.sort-ind {
+  display: inline-block;
+  margin-left: 3px;
+  font-size: 0.72rem;
+  color: #4f46e5;
+}
+
+/* Missing-by-Assignment Chips */
+.missing-chip {
+  font-family: 'Sarabun', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border: 1.5px solid #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.08);
+}
+
+.missing-chip:hover {
+  transform: translateY(-1px);
+  background: #ffe4e6;
+}
+
+.missing-chip.active {
+  background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 5px 14px rgba(225, 29, 72, 0.3);
+}
+
+.missing-chip.is-zero {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.missing-chip-count {
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.75);
+  color: inherit;
+  font-size: 0.78rem;
+}
+
+.missing-chip.active .missing-chip-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
 }
 
 .score-table tbody tr {
