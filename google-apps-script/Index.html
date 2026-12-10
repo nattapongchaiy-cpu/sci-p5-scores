@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบตรวจสอบการส่งงานและคะแนนเก็บ | วิทยาศาสตร์ ป.5 เทอม 2/2569</title>
+
+  <!-- Google Font: Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Sarabun', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(255, 255, 255, 0.88);
+      --glass-bg-strong: rgba(255, 255, 255, 0.94);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --soft-shadow: 0 10px 30px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(99, 102, 241, 0.1);
+    }
+
+    html, body {
+      font-family: 'Sarabun', sans-serif !important;
+    }
+
+    body {
+      background-color: #0b1126;
+      background-image:
+        linear-gradient(180deg, rgba(15, 23, 62, 0.24) 0%, rgba(15, 23, 62, 0.34) 100%),
+        url('https://i.postimg.cc/2SNCfV7d/Gemini-Generated-Image-qye1cfqye1cfqye1.jpg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+      overflow-x: hidden;
+    }
+
+    .glass-header,
+    .glass-card,
+    .glass-tabs,
+    .glass-footer {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border: 1.5px solid var(--glass-border);
+      box-shadow: var(--soft-shadow);
+    }
+
+    .glass-header,
+    .glass-card {
+      border-radius: 22px;
+      background: var(--glass-bg-strong);
+    }
+
+    .glass-tabs {
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.9);
+    }
+
+    .glass-footer {
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 6px 22px rgba(15, 23, 42, 0.18);
+    }
+
+    /* Mirror Glass Light-Sweep Effect */
+    .sheen-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .sheen-card::before {
+      content: "";
+      position: absolute;
+      top: -10%;
+      left: -130%;
+      width: 65%;
+      height: 120%;
+      background: linear-gradient(
+        115deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.22) 38%,
+        rgba(255, 255, 255, 0.72) 50%,
+        rgba(255, 255, 255, 0.22) 62%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      transform: skewX(-22deg);
+      pointer-events: none;
+      z-index: 2;
+      animation: mirrorSweep 7.5s ease-in-out infinite;
+    }
+
+    .sheen-card:hover::before {
+      animation: mirrorSweepHover 0.95s ease-out 1;
+    }
+
+    @keyframes mirrorSweep {
+      0%, 72% { left: -130%; opacity: 0; }
+      75% { opacity: 1; }
+      96% { left: 160%; opacity: 1; }
+      100% { left: 160%; opacity: 0; }
+    }
+
+    @keyframes mirrorSweepHover {
+      0% { left: -130%; opacity: 0.95; }
+      100% { left: 160%; opacity: 0; }
+    }
+
+    .float-slow {
+      display: inline-flex;
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    /* Loading Overlay */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(15, 23, 52, 0.58);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    .loading-overlay.is-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loading-box {
+      background: rgba(255, 255, 255, 0.95);
+      border: 2px solid rgba(255, 255, 255, 0.9);
+      border-radius: 26px;
+      padding: 28px 34px;
+      text-align: center;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35);
+    }
+
+    .loading-orbit {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .loading-rocket {
+      font-size: 32px;
+      z-index: 2;
+      animation: floatSlow 1.4s ease-in-out infinite;
+    }
+
+    .loading-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 4px solid rgba(99, 102, 241, 0.18);
+      border-top-color: #6366f1;
+      border-right-color: #06b6d4;
+      animation: spinOrbit 0.95s linear infinite;
+    }
+
+    @keyframes spinOrbit {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Colorful Distinct Topic Banners */
+    .topic-banner { position: relative; z-index: 1; }
+    .banner-search { background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #ec4899 100%); }
+    .banner-teacher { background: linear-gradient(135deg, #0284c7 0%, #2563eb 55%, #6366f1 100%); }
+    .banner-unit-5 { background: linear-gradient(135deg, #0ea5e9 0%, #06b6d4 55%, #2563eb 100%); }
+    .banner-unit-6 { background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #d946ef 100%); }
+    .banner-unit-7 { background: linear-gradient(135deg, #10b981 0%, #14b8a6 55%, #22c55e 100%); }
+    .banner-student-profile { background: linear-gradient(135deg, #f97316 0%, #ec4899 55%, #8b5cf6 100%); }
+
+    /* Rounded Soft-Shadow Buttons (border-radius >= 16px) */
+    .soft-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-family: 'Sarabun', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 10px 18px;
+      border-radius: 16px;
+      border: 1.5px solid transparent;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .soft-btn:hover { transform: translateY(-2px); filter: brightness(1.04); }
+    .soft-btn:active { transform: translateY(0); }
+    .soft-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+
+    .soft-btn-sync { background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%); color: #fff; box-shadow: 0 6px 18px rgba(37, 99, 235, 0.3); }
+    .soft-btn-sheet { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 6px 18px rgba(16, 185, 129, 0.3); }
+    .soft-btn-line { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); color: #fff; box-shadow: 0 6px 18px rgba(22, 163, 74, 0.3); }
+    .soft-btn-csv { background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%); color: #fff; box-shadow: 0 6px 18px rgba(234, 88, 12, 0.28); }
+    .soft-btn-print { background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%); color: #fff; box-shadow: 0 6px 18px rgba(99, 102, 241, 0.32); }
+    .soft-btn-white { background: #fff; color: #312e81; border-color: #c7d2fe; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+
+    /* Mode Tabs */
+    .mode-tab {
+      font-family: 'Sarabun', sans-serif;
+      font-size: 0.96rem;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 15px;
+      border: none;
+      background: transparent;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .mode-tab:hover { color: #312e81; background: rgba(99, 102, 241, 0.1); }
+    .mode-tab.active {
+      background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, 0.32);
+    }
+
+    /* Class Pills */
+    .class-pill {
+      font-family: 'Sarabun', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 16px;
+      border: 1.5px solid #e2e8f0;
+      background: #fff;
+      color: #334155;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+      transition: all 0.16s ease;
+    }
+
+    .class-pill:hover {
+      border-color: #818cf8;
+      color: #4338ca;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(99, 102, 241, 0.18);
+    }
+
+    .class-pill.active {
+      background: linear-gradient(135deg, #6366f1 0%, #ec4899 100%);
+      border-color: transparent;
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(139, 92, 246, 0.34);
+    }
+
+    .class-pill .pill-count { opacity: 0.85; font-weight: 600; font-size: 0.8rem; margin-left: 3px; }
+
+    .clear-btn {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      border: none;
+      background: #e2e8f0;
+      color: #475569;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .clear-btn:hover { background: #cbd5e1; }
+
+    .suggestions-list {
+      margin-top: 12px;
+      border: 1.5px solid #e0e7ff;
+      border-radius: 18px;
+      max-height: 290px;
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.98);
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+    }
+
+    .suggestion-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 16px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .suggestion-item:last-child { border-bottom: none; }
+    .suggestion-item:hover { background: #eef2ff; }
+
+    .kpi-box {
+      border-radius: 20px;
+      padding: 18px 20px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-accent-bar { position: absolute; top: 0; left: 0; right: 0; height: 5px; }
+    .kpi-bar-sky { background: linear-gradient(90deg, #0ea5e9, #38bdf8); }
+    .kpi-bar-emerald { background: linear-gradient(90deg, #10b981, #34d399); }
+    .kpi-bar-rose { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+    .kpi-bar-amber { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .kpi-bar-violet { background: linear-gradient(90deg, #6366f1, #a855f7); }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.84rem;
+      padding: 3px 11px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+
+    .status-submitted { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+    .status-missing { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .status-upcoming { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+
+    .unit-card {
+      border-radius: 20px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+    }
+
+    .unit-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .unit-item:last-child { border-bottom: none; }
+
+    .table-scroll { overflow-x: auto; max-height: 68vh; }
+
+    .score-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 0.88rem; }
+    .score-table th, .score-table td {
+      padding: 10px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #f1f5f9;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .score-table thead th { position: sticky; z-index: 2; font-weight: 700; }
+    .score-table thead tr.unit-header-row th {
+      top: 0;
+      font-size: 0.86rem;
+      padding: 9px 10px;
+      color: #fff;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .score-table thead tr.unit-header-row th.th-info { background: linear-gradient(135deg, #334155, #475569); }
+    .score-table thead tr.unit-header-row th.th-unit-5 { background: linear-gradient(135deg, #0ea5e9, #2563eb); }
+    .score-table thead tr.unit-header-row th.th-unit-6 { background: linear-gradient(135deg, #6366f1, #a855f7); }
+    .score-table thead tr.unit-header-row th.th-unit-7 { background: linear-gradient(135deg, #10b981, #16a34a); }
+    .score-table thead tr.unit-header-row th.th-summary { background: linear-gradient(135deg, #f59e0b, #ea580c); }
+
+    .score-table thead tr.sub-header-row th {
+      top: 38px;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 0.82rem;
+      border-bottom: 2px solid #cbd5e1;
+    }
+
+    .th-max { font-size: 0.74rem; font-weight: 700; color: #4f46e5; margin-top: 1px; }
+    .score-table th.col-name, .score-table td.col-name { text-align: left; min-width: 205px; }
+    .score-table tbody tr { background: rgba(255, 255, 255, 0.92); cursor: pointer; transition: background 0.12s ease; }
+    .score-table tbody tr:nth-child(even) { background: rgba(248, 250, 252, 0.94); }
+    .score-table tbody tr:hover { background: #eef2ff; }
+
+    .cell-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 32px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+    .cell-submitted { background: #dcfce7; color: #15803d; }
+    .cell-missing { background: #fee2e2; color: #dc2626; }
+    .cell-upcoming { color: #94a3b8; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.58);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-dialog {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      border-radius: 24px;
+      width: 100%;
+      max-width: 920px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 56px rgba(15, 23, 42, 0.35);
+      overflow: hidden;
+    }
+
+    .modal-body { overflow-y: auto; padding: 0; }
+    .modal-body .glass-card { border: none; border-radius: 0; box-shadow: none; }
+
+    .swal2-popup { font-family: 'Sarabun', sans-serif !important; border-radius: 24px !important; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28) !important; }
+    .swal2-styled { border-radius: 14px !important; font-weight: 700 !important; }
+
+    .site-footer { text-align: center; margin-top: auto; }
+
+    @media print {
+      body { background: #fff !important; background-image: none !important; color: #0f172a; }
+      .no-print { display: none !important; }
+      .sheen-card::before { display: none !important; }
+      .glass-card, .glass-footer { background: #fff !important; backdrop-filter: none !important; box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay no-print" aria-live="polite" role="status">
+    <div class="loading-box sheen-card">
+      <div class="loading-orbit">
+        <span class="loading-rocket">🚀</span>
+        <div class="loading-ring"></div>
+      </div>
+      <h3 class="text-lg font-bold text-indigo-950 mt-3" id="loadingTitle">กำลังเชื่อมต่อ Google Sheets...</h3>
+      <p class="text-sm text-slate-600 mt-1" id="loadingSubtitle">กำลังดึงข้อมูลคะแนนล่าสุดทั้ง 7 ห้อง ป.5/1 - ป.5/7 ✨</p>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="topbar no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+      <div class="glass-header sheen-card flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 px-5 py-4">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-sky-400 flex items-center justify-center text-3xl shadow-lg shadow-indigo-500/30 shrink-0 float-slow" aria-hidden="true">
+            🚀
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-xl sm:text-2xl font-extrabold text-indigo-950 tracking-tight leading-snug">
+                ระบบตรวจสอบการส่งงานและคะแนนเก็บ
+              </h1>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-gradient-to-r from-amber-400 to-orange-400 text-white shadow-sm">
+                ✨ ป.5 เทอม 2/2569
+              </span>
+            </div>
+            <p class="text-sm text-slate-600 font-medium mt-0.5" id="appSubtitle">
+              🧪 วิชาวิทยาศาสตร์ ป.5 • แหล่งน้ำ 💧 ดาวบนท้องฟ้า 🌟 สิ่งมีชีวิต 🌿
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-semibold bg-indigo-50/90 text-indigo-900 border border-indigo-200/80 shadow-sm" id="updatedAtBadge">
+            🕒 อัปเดตล่าสุด: -
+          </span>
+          <button type="button" class="soft-btn soft-btn-sync" id="btnLiveSync" title="รีเฟรชข้อมูลล่าสุดจาก Google Sheets">
+            <span>🔄</span>
+            <span>ซิงก์ออนไลน์</span>
+          </button>
+          <a class="soft-btn soft-btn-sheet" id="btnOpenSheet" href="https://docs.google.com/spreadsheets/d/1nhm8fqJrRcYzpW6_0UOBOPwaQ0JThMTWoSJDtdLJLRg/edit" target="_blank" rel="noopener noreferrer">
+            <span>📊</span>
+            <span>เปิด Google Sheets</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-3 pb-12 flex-1 relative z-10">
+    <!-- Mode Switcher -->
+    <nav class="flex justify-center sm:justify-start mb-5 no-print" role="tablist" aria-label="โหมดการใช้งาน">
+      <div class="glass-tabs inline-flex flex-wrap gap-2 p-1.5 w-full sm:w-auto">
+        <button type="button" class="mode-tab active flex-1 sm:flex-initial" data-mode="student" role="tab" aria-selected="true">
+          🧑‍🚀 ตรวจสอบรายบุคคล (นักเรียน / ผู้ปกครอง)
+        </button>
+        <button type="button" class="mode-tab flex-1 sm:flex-initial" data-mode="teacher" role="tab" aria-selected="false">
+          👩‍🏫 ภาพรวมทั้งห้อง (สำหรับครูผู้สอน)
+        </button>
+      </div>
+    </nav>
+
+    <!-- MODE 1: STUDENT / PARENT LOOKUP -->
+    <section id="studentMode" class="mode-panel active space-y-5">
+      <div class="glass-card sheen-card no-print">
+        <div class="topic-banner banner-search px-5 sm:px-6 py-4 rounded-t-[20px]">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl sm:text-3xl drop-shadow-sm">🔭</span>
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-white leading-tight">ค้นหาข้อมูลการส่งงานและคะแนนเก็บ</h2>
+              <p class="text-xs sm:text-sm text-white/90 mt-0.5">
+                พิมพ์ <strong class="underline decoration-white/60">เลขประจำตัวนักเรียน</strong> (เช่น <code class="bg-white/25 px-1.5 py-0.5 rounded-lg font-bold text-white">09700</code>) หรือ <strong>ชื่อ-นามสกุล</strong>
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg pointer-events-none">🔍</span>
+              <input
+                type="text"
+                id="studentSearchInput"
+                class="w-full pl-11 pr-10 py-3 rounded-2xl bg-white border-2 border-indigo-100 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/50 outline-none text-base font-medium text-slate-800 shadow-sm transition"
+                placeholder="พิมพ์เลขประจำตัว หรือ ชื่อ-นามสกุลนักเรียน..."
+                autocomplete="off"
+              />
+              <button type="button" class="clear-btn hidden" id="btnClearStudentSearch" aria-label="ล้างคำค้นหา">✕</button>
+            </div>
+            <select id="studentClassFilter" class="px-4 py-3 rounded-2xl bg-white border-2 border-indigo-100 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/50 outline-none text-sm sm:text-base font-semibold text-slate-700 shadow-sm cursor-pointer transition" aria-label="เลือกห้องเรียน">
+              <option value="all">🏫 ทุกห้อง (ป.5/1 - ป.5/7)</option>
+            </select>
+          </div>
+          <div id="studentSuggestions" class="suggestions-list hidden" role="listbox"></div>
+        </div>
+      </div>
+
+      <div id="studentReportContainer">
+        <div class="glass-card sheen-card p-8 sm:p-10 text-center">
+          <div class="inline-flex items-center justify-center gap-3 text-4xl sm:text-5xl mb-3">
+            <span class="float-slow">💧</span>
+            <span class="float-slow" style="animation-delay:0.4s">🪐</span>
+            <span class="float-slow" style="animation-delay:0.8s">🦋</span>
+          </div>
+          <h3 class="text-xl font-extrabold text-indigo-950">พร้อมออกสำรวจคะแนนวิทยาศาสตร์ ป.5 แล้ว!</h3>
+          <p class="text-slate-600 text-sm sm:text-base max-w-xl mx-auto mt-1.5 mb-5">
+            พิมพ์เลขประจำตัวหรือชื่อนักเรียนในช่องด้านบน หรือกดเลือกห้องเรียนด้านล่างเพื่อดูรายชื่อนักเรียนทั้งหมดในห้อง
+          </p>
+          <div class="flex flex-wrap justify-center gap-2.5" id="quickClassPills"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: TEACHER DASHBOARD -->
+    <section id="teacherMode" class="mode-panel hidden space-y-5">
+      <div class="glass-card p-3.5 no-print">
+        <div class="flex items-center gap-2 flex-wrap" id="teacherClassPills"></div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="teacherKpis"></div>
+
+      <div class="glass-card sheen-card overflow-hidden no-print">
+        <div class="topic-banner banner-teacher px-5 py-3 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2 text-white font-bold text-base">
+            <span>🎯</span>
+            <span>ตัวกรองข้อมูลและจัดการรายชื่อนักเรียน</span>
+          </div>
+          <div class="text-xs sm:text-sm font-semibold text-white/95 bg-white/20 px-3 py-1 rounded-full" id="teacherTableMeta">แสดง 0 คน</div>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base pointer-events-none">🔍</span>
+              <input
+                type="text"
+                id="teacherSearchInput"
+                class="w-full pl-10 pr-3 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-medium shadow-sm transition"
+                placeholder="ค้นหาชื่อ / เลขประจำตัว..."
+                autocomplete="off"
+              />
+            </div>
+            <select id="teacherUnitFilter" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-semibold text-slate-700 shadow-sm cursor-pointer" aria-label="กรองตามหน่วยการเรียนรู้">
+              <option value="all">📚 แสดงทุกหน่วย (5, 6, 7)</option>
+              <option value="5">💧 เฉพาะ หน่วยที่ 5 แหล่งน้ำและลมฟ้าอากาศ</option>
+              <option value="6">🌟 เฉพาะ หน่วยที่ 6 ดาวบนท้องฟ้า</option>
+              <option value="7">🌿 เฉพาะ หน่วยที่ 7 สิ่งมีชีวิตกับสิ่งแวดล้อม</option>
+            </select>
+            <select id="teacherStatusFilter" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-semibold text-slate-700 shadow-sm cursor-pointer" aria-label="กรองตามสถานะการส่งงาน">
+              <option value="all">📌 สถานะ: ทั้งหมด</option>
+              <option value="missing">⚠️ ค้างส่งอย่างน้อย 1 ชิ้น</option>
+              <option value="complete">✅ ส่งครบทุกชิ้น (งานที่เปิดแล้ว)</option>
+              <option value="none">❗ ยังไม่ส่งเลย</option>
+            </select>
+            <select id="teacherMissingItemFilter" class="px-3.5 py-2.5 rounded-2xl bg-white border-2 border-slate-200/80 focus:border-indigo-400 focus:ring-4 focus:ring-indigo-200/40 outline-none text-sm font-semibold text-slate-700 shadow-sm cursor-pointer" aria-label="กรองตามชิ้นงานที่ค้างส่ง">
+              <option value="all">📝 ชิ้นงานที่ค้าง: ทุกชิ้น</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/70">
+            <div class="flex items-center gap-3 flex-wrap text-xs sm:text-sm text-slate-600 font-medium">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ส่งแล้ว</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> ค้างส่ง</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span> ยังไม่เริ่ม</span>
+              <span class="text-indigo-700 font-semibold">💡 คลิกที่รายชื่อเพื่อดูรายงานแบบละเอียด</span>
+            </div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button type="button" class="soft-btn soft-btn-line" id="btnCopyMissingList">
+                <span>📋</span>
+                <span>คัดลอกรายชื่อคนค้างส่ง (LINE)</span>
+              </button>
+              <button type="button" class="soft-btn soft-btn-csv" id="btnExportCsv">
+                <span>⬇️</span>
+                <span>ดาวน์โหลด CSV</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card overflow-hidden">
+        <div class="table-scroll">
+          <table class="score-table" id="teacherScoreTable">
+            <thead id="teacherTableHead"></thead>
+            <tbody id="teacherTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer relative z-10">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="glass-footer inline-block px-6 py-2.5 rounded-2xl">
+        <p class="text-sm font-semibold text-indigo-950">© 2026 Copyright | พัฒนาโดย "นัฐพงษ์ ไชยชาติ"</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Student Detail Modal -->
+  <div id="studentModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="topic-banner banner-search px-5 py-3.5 flex items-center justify-between">
+        <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+          <span>🪪</span>
+          <span>รายละเอียดการส่งงานและคะแนนรายบุคคล</span>
+        </h3>
+        <button type="button" class="w-9 h-9 rounded-2xl bg-white/25 hover:bg-white/40 text-white font-bold flex items-center justify-center transition cursor-pointer" id="btnCloseModal" aria-label="ปิดหน้าต่าง">✕</button>
+      </div>
+      <div class="modal-body" id="studentModalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const FALLBACK_SPREADSHEET_ID = '1nhm8fqJrRcYzpW6_0UOBOPwaQ0JThMTWoSJDtdLJLRg';
+      const FALLBACK_ASSIGNMENTS = [
+        { index: 4,  unit: 5, unitName: 'หน่วยที่ 5', unitTitle: 'แหล่งน้ำและลมฟ้าอากาศ',   label: 'สอบ',   key: 'u5_exam',  maxScore: 15 },
+        { index: 5,  unit: 5, unitName: 'หน่วยที่ 5', unitTitle: 'แหล่งน้ำและลมฟ้าอากาศ',   label: 'สมุด',  key: 'u5_book',  maxScore: 2 },
+        { index: 6,  unit: 5, unitName: 'หน่วยที่ 5', unitTitle: 'แหล่งน้ำและลมฟ้าอากาศ',   label: 'กลุ่ม', key: 'u5_group', maxScore: 10 },
+        { index: 7,  unit: 5, unitName: 'หน่วยที่ 5', unitTitle: 'แหล่งน้ำและลมฟ้าอากาศ',   label: 'คู่',   key: 'u5_pair',  maxScore: 5 },
+        { index: 8,  unit: 5, unitName: 'หน่วยที่ 5', unitTitle: 'แหล่งน้ำและลมฟ้าอากาศ',   label: 'เดี่ยว', key: 'u5_solo',  maxScore: 5 },
+        { index: 9,  unit: 6, unitName: 'หน่วยที่ 6', unitTitle: 'ดาวบนท้องฟ้า',             label: 'สอบ',   key: 'u6_exam',  maxScore: 10 },
+        { index: 10, unit: 6, unitName: 'หน่วยที่ 6', unitTitle: 'ดาวบนท้องฟ้า',             label: 'สมุด',  key: 'u6_book',  maxScore: 3 },
+        { index: 11, unit: 6, unitName: 'หน่วยที่ 6', unitTitle: 'ดาวบนท้องฟ้า',             label: 'กลุ่ม', key: 'u6_group', maxScore: 20 },
+        { index: 12, unit: 6, unitName: 'หน่วยที่ 6', unitTitle: 'ดาวบนท้องฟ้า',             label: 'เดี่ยว', key: 'u6_solo',  maxScore: 5 },
+        { index: 13, unit: 7, unitName: 'หน่วยที่ 7', unitTitle: 'สิ่งมีชีวิตกับสิ่งแวดล้อม', label: 'สอบ',   key: 'u7_exam',  maxScore: 15 },
+        { index: 14, unit: 7, unitName: 'หน่วยที่ 7', unitTitle: 'สิ่งมีชีวิตกับสิ่งแวดล้อม', label: 'สมุด',  key: 'u7_book',  maxScore: 5 },
+        { index: 15, unit: 7, unitName: 'หน่วยที่ 7', unitTitle: 'สิ่งมีชีวิตกับสิ่งแวดล้อม', label: 'กลุ่ม', key: 'u7_group', maxScore: 10 },
+        { index: 16, unit: 7, unitName: 'หน่วยที่ 7', unitTitle: 'สิ่งมีชีวิตกับสิ่งแวดล้อม', label: 'เดี่ยว', key: 'u7_solo',  maxScore: 5 }
+      ];
+      const FALLBACK_CLASSES = ['501', '502', '503', '504', '505', '506', '507'].map(id => ({
+        id,
+        label: 'ป.5/' + id.slice(-1),
+        title: 'คะแนนเก็บ เทอม 2 วิทยาศาสตร์ ป.5/' + id.slice(-1)
+      }));
+
+      let DATA = {
+        spreadsheetId: FALLBACK_SPREADSHEET_ID,
+        spreadsheetUrl: 'https://docs.google.com/spreadsheets/d/' + FALLBACK_SPREADSHEET_ID + '/edit',
+        title: 'คะแนนเก็บ เทอม 2 วิชาวิทยาศาสตร์ ป.5 (ปีการศึกษา 2569)',
+        updatedAt: '',
+        assignments: FALLBACK_ASSIGNMENTS,
+        classes: FALLBACK_CLASSES,
+        students: []
+      };
+
+      const UNIT_META = {
+        5: {
+          bannerClass: 'banner-unit-5',
+          thClass: 'th-unit-5',
+          emoji: '💧☁️',
+          itemIcons: { 'สอบ': '📝', 'สมุด': '📓', 'กลุ่ม': '🌦️', 'คู่': '🌊', 'เดี่ยว': '☔' }
+        },
+        6: {
+          bannerClass: 'banner-unit-6',
+          thClass: 'th-unit-6',
+          emoji: '🌟🪐',
+          itemIcons: { 'สอบ': '🔭', 'สมุด': '📓', 'กลุ่ม': '🚀', 'คู่': '🛸', 'เดี่ยว': '☄️' }
+        },
+        7: {
+          bannerClass: 'banner-unit-7',
+          thClass: 'th-unit-7',
+          emoji: '🌿🦋',
+          itemIcons: { 'สอบ': '🔬', 'สมุด': '📓', 'กลุ่ม': '🌳', 'คู่': '🐞', 'เดี่ยว': '🌻' }
+        }
+      };
+
+      const state = {
+        mode: 'student',
+        selectedStudentKey: null,
+        studentClassFilter: 'all',
+        teacherClass: '501',
+        teacherSearch: '',
+        teacherUnit: 'all',
+        teacherStatus: 'all',
+        teacherMissingItem: 'all',
+        activeAssignmentsByClass: {}
+      };
+
+      const els = {
+        loadingOverlay: document.getElementById('loadingOverlay'),
+        loadingTitle: document.getElementById('loadingTitle'),
+        loadingSubtitle: document.getElementById('loadingSubtitle'),
+        appSubtitle: document.getElementById('appSubtitle'),
+        updatedAtBadge: document.getElementById('updatedAtBadge'),
+        btnOpenSheet: document.getElementById('btnOpenSheet'),
+        btnLiveSync: document.getElementById('btnLiveSync'),
+        modeTabs: document.querySelectorAll('.mode-tab'),
+        studentMode: document.getElementById('studentMode'),
+        teacherMode: document.getElementById('teacherMode'),
+        studentSearchInput: document.getElementById('studentSearchInput'),
+        btnClearStudentSearch: document.getElementById('btnClearStudentSearch'),
+        studentClassFilter: document.getElementById('studentClassFilter'),
+        studentSuggestions: document.getElementById('studentSuggestions'),
+        studentReportContainer: document.getElementById('studentReportContainer'),
+        quickClassPills: document.getElementById('quickClassPills'),
+        teacherClassPills: document.getElementById('teacherClassPills'),
+        teacherKpis: document.getElementById('teacherKpis'),
+        teacherSearchInput: document.getElementById('teacherSearchInput'),
+        teacherUnitFilter: document.getElementById('teacherUnitFilter'),
+        teacherStatusFilter: document.getElementById('teacherStatusFilter'),
+        teacherMissingItemFilter: document.getElementById('teacherMissingItemFilter'),
+        teacherTableMeta: document.getElementById('teacherTableMeta'),
+        teacherTableHead: document.getElementById('teacherTableHead'),
+        teacherTableBody: document.getElementById('teacherTableBody'),
+        btnCopyMissingList: document.getElementById('btnCopyMissingList'),
+        btnExportCsv: document.getElementById('btnExportCsv'),
+        studentModal: document.getElementById('studentModal'),
+        studentModalBody: document.getElementById('studentModalBody'),
+        btnCloseModal: document.getElementById('btnCloseModal')
+      };
+
+      function showLoading(title, subtitle) {
+        if (!els.loadingOverlay) return;
+        if (title) els.loadingTitle.textContent = title;
+        if (subtitle) els.loadingSubtitle.textContent = subtitle;
+        els.loadingOverlay.classList.remove('is-hidden');
+      }
+
+      function hideLoading() {
+        if (!els.loadingOverlay) return;
+        els.loadingOverlay.classList.add('is-hidden');
+      }
+
+      function notifyToast(icon, title, text) {
+        if (window.Swal) {
+          window.Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon,
+            title,
+            text: text || undefined,
+            showConfirmButton: false,
+            timer: 3000,
+            timerProgressBar: true
+          });
+        } else {
+          alert(text ? title + '\n' + text : title);
+        }
+      }
+
+      function notifyDialog(icon, title, text) {
+        if (window.Swal) {
+          window.Swal.fire({
+            icon,
+            title,
+            text,
+            confirmButtonText: 'ตกลง',
+            confirmButtonColor: '#4f46e5'
+          });
+        } else {
+          alert(title + '\n' + text);
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatThaiDateTime(isoStr) {
+        if (!isoStr) return '-';
+        try {
+          return new Date(isoStr).toLocaleString('th-TH', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch {
+          return isoStr;
+        }
+      }
+
+      function studentKey(s) { return `${s.classId}__${s.studentId}__${s.no}`; }
+      function hasScore(val) { return val !== null && val !== undefined && String(val).trim() !== ''; }
+      function hasMaxScore(a) { return a.maxScore !== null && a.maxScore !== undefined && a.maxScore !== ''; }
+
+      function computeActiveAssignments() {
+        const map = {};
+        DATA.classes.forEach(c => {
+          const classStudents = DATA.students.filter(s => s.classId === c.id);
+          const activeSet = new Set();
+          DATA.assignments.forEach(a => {
+            if (classStudents.some(s => hasScore(s.scores[a.key]))) {
+              activeSet.add(a.key);
+            }
+          });
+          map[c.id] = activeSet;
+        });
+        state.activeAssignmentsByClass = map;
+      }
+
+      function getStudentStats(student) {
+        const activeSet = state.activeAssignmentsByClass[student.classId] || new Set();
+        let submitted = 0, missing = 0, totalScore = 0, activeMaxScore = 0, definedMaxScore = 0;
+        const missingItems = [];
+
+        DATA.assignments.forEach(a => {
+          const val = student.scores[a.key];
+          const isActive = activeSet.has(a.key);
+          const maxVal = hasMaxScore(a) ? Number(a.maxScore) : null;
+          if (maxVal !== null) {
+            definedMaxScore += maxVal;
+            if (isActive) activeMaxScore += maxVal;
+          }
+          if (hasScore(val)) {
+            submitted++;
+            const num = Number(val);
+            if (!Number.isNaN(num)) totalScore += num;
+          } else if (isActive) {
+            missing++;
+            missingItems.push(a);
+          }
+        });
+
+        const activeTotal = activeSet.size;
+        const pct = activeTotal > 0 ? Math.min(100, Math.round((submitted / activeTotal) * 100)) : 100;
+        return { submitted, missing, activeTotal, totalScore, activeMaxScore, definedMaxScore, pct, missingItems, activeSet };
+      }
+
+      function initHeader() {
+        els.appSubtitle.textContent = `🧪 ${DATA.title || 'วิชาวิทยาศาสตร์ ป.5 (ภาคเรียนที่ 2/2569)'} • 💧 แหล่งน้ำ 🌟 ดาวบนท้องฟ้า 🌿 สิ่งมีชีวิต`;
+        els.updatedAtBadge.textContent = `🕒 อัปเดตล่าสุด: ${formatThaiDateTime(DATA.updatedAt)}`;
+        els.btnOpenSheet.href = DATA.spreadsheetUrl || '#';
+      }
+
+      function initClassSelectors() {
+        els.studentClassFilter.innerHTML = '<option value="all">🏫 ทุกห้อง (ป.5/1 - ป.5/7)</option>';
+        DATA.classes.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `ห้อง ${c.label} (${c.id})`;
+          els.studentClassFilter.appendChild(opt);
+        });
+        renderQuickClassPills();
+        renderTeacherClassPills();
+        renderMissingItemFilter();
+      }
+
+      function renderQuickClassPills() {
+        if (!els.quickClassPills) return;
+        const roomEmojis = ['🚀', '🛸', '🌟', '🪐', '🌈', '🦋', '🌿'];
+        els.quickClassPills.innerHTML = DATA.classes.map((c, idx) =>
+          `<button type="button" class="class-pill" data-quick-class="${c.id}">${roomEmojis[idx % roomEmojis.length]} ${escapeHtml(c.label)}</button>`
+        ).join('');
+        els.quickClassPills.querySelectorAll('[data-quick-class]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.studentClassFilter = btn.dataset.quickClass;
+            els.studentClassFilter.value = state.studentClassFilter;
+            els.studentSearchInput.focus();
+            renderStudentSuggestions();
+          });
+        });
+      }
+
+      function renderTeacherClassPills() {
+        const counts = {};
+        DATA.students.forEach(s => { counts[s.classId] = (counts[s.classId] || 0) + 1; });
+
+        const allHtml = `<button type="button" class="class-pill ${state.teacherClass === 'all' ? 'active' : ''}" data-class="all">🏫 ทุกห้อง <span class="pill-count">(${DATA.students.length})</span></button>`;
+        const classHtml = DATA.classes.map(c =>
+          `<button type="button" class="class-pill ${state.teacherClass === c.id ? 'active' : ''}" data-class="${c.id}">${escapeHtml(c.label)} <span class="pill-count">(${counts[c.id] || 0})</span></button>`
+        ).join('');
+
+        els.teacherClassPills.innerHTML = allHtml + classHtml;
+        els.teacherClassPills.querySelectorAll('.class-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.teacherClass = btn.dataset.class;
+            state.teacherMissingItem = 'all';
+            renderTeacherClassPills();
+            renderMissingItemFilter();
+            renderTeacherView();
+          });
+        });
+      }
+
+      function renderMissingItemFilter() {
+        let html = '<option value="all">📝 ชิ้นงานที่ค้าง: ทุกชิ้น</option>';
+        DATA.assignments.forEach(a => {
+          const isActive = state.teacherClass === 'all'
+            ? DATA.classes.some(c => state.activeAssignmentsByClass[c.id]?.has(a.key))
+            : state.activeAssignmentsByClass[state.teacherClass]?.has(a.key);
+          if (isActive) {
+            const uEmoji = UNIT_META[a.unit]?.emoji?.slice(0, 2) || '📌';
+            html += `<option value="${a.key}">${uEmoji} ค้างส่ง: ${escapeHtml(a.unitName)} - ${escapeHtml(a.label)}</option>`;
+          }
+        });
+        els.teacherMissingItemFilter.innerHTML = html;
+        els.teacherMissingItemFilter.value = state.teacherMissingItem;
+      }
+
+      function renderStudentSuggestions() {
+        const q = els.studentSearchInput.value.trim().toLowerCase();
+        els.btnClearStudentSearch.classList.toggle('hidden', !q);
+
+        const shouldShow = q.length > 0 || state.studentClassFilter !== 'all';
+        if (!shouldShow) {
+          els.studentSuggestions.classList.add('hidden');
+          return;
+        }
+
+        const matches = DATA.students.filter(s => {
+          if (state.studentClassFilter !== 'all' && s.classId !== state.studentClassFilter) return false;
+          if (!q) return true;
+          return (
+            s.studentId.toLowerCase().includes(q) ||
+            s.name.toLowerCase().includes(q) ||
+            String(s.no) === q
+          );
+        }).slice(0, 50);
+
+        if (matches.length === 0) {
+          els.studentSuggestions.innerHTML = '<div class="suggestion-item"><span class="text-sm text-slate-500">😢 ไม่พบรายชื่อนักเรียนที่ตรงกับคำค้นหา</span></div>';
+          els.studentSuggestions.classList.remove('hidden');
+          return;
+        }
+
+        els.studentSuggestions.innerHTML = matches.map(s => {
+          const st = getStudentStats(s);
+          const badge = st.activeTotal === 0
+            ? '<span class="status-pill status-upcoming">ยังไม่มีงาน</span>'
+            : st.missing === 0
+              ? '<span class="status-pill status-submitted">✅ ส่งครบแล้ว</span>'
+              : `<span class="status-pill status-missing">⚠️ ค้างส่ง ${st.missing} ชิ้น</span>`;
+          const avatar = s.gender === 'ญ' ? '👧' : '👦';
+          return `
+            <div class="suggestion-item" role="option" data-key="${escapeHtml(studentKey(s))}">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="text-lg">${avatar}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">${escapeHtml(s.classLabel)}</span>
+                <span class="font-bold text-slate-800">${escapeHtml(s.name)}</span>
+                <span class="text-xs sm:text-sm text-slate-500">เลขที่ ${s.no} • รหัส ${escapeHtml(s.studentId)}</span>
+              </div>
+              <div>${badge}</div>
+            </div>
+          `;
+        }).join('');
+
+        els.studentSuggestions.classList.remove('hidden');
+        els.studentSuggestions.querySelectorAll('.suggestion-item[data-key]').forEach(item => {
+          item.addEventListener('click', () => {
+            const found = DATA.students.find(s => studentKey(s) === item.dataset.key);
+            if (found) {
+              selectStudent(found);
+              els.studentSuggestions.classList.add('hidden');
+            }
+          });
+        });
+      }
+
+      function buildStudentReportHtml(student, isModal) {
+        const st = getStudentStats(student);
+        const units = [5, 6, 7];
+        const avatar = student.gender === 'ญ' ? '👧✨' : '👦🚀';
+
+        const alertHtml = st.activeTotal === 0
+          ? `<div class="rounded-2xl p-4 bg-sky-50 border border-sky-200 text-sky-900 flex items-start gap-3">
+               <span class="text-xl">ℹ️</span>
+               <div class="text-sm sm:text-base">ห้อง ${escapeHtml(student.classLabel)} ยังไม่มีการบันทึกคะแนนในระบบ</div>
+             </div>`
+          : st.missing > 0
+            ? `<div class="rounded-2xl p-4 bg-rose-50 border-2 border-rose-200 text-rose-900 flex items-start gap-3 shadow-sm">
+                <span class="text-xl">⚠️</span>
+                <div class="text-sm sm:text-base">
+                  <strong class="font-extrabold">งานที่ยังค้างส่ง (${st.missing} ชิ้น):</strong>
+                  ${st.missingItems.map(a => `${escapeHtml(a.unitName)} (${escapeHtml(a.label)})`).join(', ')}
+                </div>
+              </div>`
+            : `<div class="rounded-2xl p-4 bg-emerald-50 border-2 border-emerald-200 text-emerald-900 flex items-start gap-3 shadow-sm">
+                <span class="text-xl">🎉</span>
+                <div class="text-sm sm:text-base"><strong class="font-extrabold">ยอดเยี่ยมมาก!</strong> ส่งงานครบทุกชิ้นที่เปิดรับแล้วในห้อง ${escapeHtml(student.classLabel)} 🌟</div>
+              </div>`;
+
+        const unitsHtml = units.map(u => {
+          const items = DATA.assignments.filter(a => a.unit === u);
+          const meta = UNIT_META[u] || { bannerClass: 'banner-search', emoji: '📘', itemIcons: {} };
+          let unitSum = 0, unitMaxSum = 0, unitHasAny = false, unitHasMax = false;
+
+          const itemsHtml = items.map(a => {
+            const val = student.scores[a.key];
+            const isActive = st.activeSet.has(a.key);
+            const maxVal = hasMaxScore(a) ? Number(a.maxScore) : null;
+            if (maxVal !== null) { unitMaxSum += maxVal; unitHasMax = true; }
+            const icon = meta.itemIcons[a.label] || '📌';
+            const maxTag = maxVal !== null ? `<span class="text-xs font-semibold text-slate-400">(เต็ม ${maxVal})</span>` : '';
+
+            if (hasScore(val)) {
+              unitHasAny = true;
+              const num = Number(val);
+              if (!Number.isNaN(num)) unitSum += num;
+              const scoreDisplay = maxVal !== null ? `${escapeHtml(val)} / ${maxVal}` : escapeHtml(val);
+              return `
+                <div class="unit-item">
+                  <span class="font-bold text-slate-700 flex items-center gap-2"><span>${icon}</span><span>${escapeHtml(a.label)}</span>${maxTag}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="status-pill status-submitted text-xs">✅ ส่งแล้ว</span>
+                    <span class="status-pill status-submitted min-w-[60px]">${scoreDisplay}</span>
+                  </div>
+                </div>`;
+            } else if (isActive) {
+              const scoreDisplay = maxVal !== null ? `- / ${maxVal}` : '-';
+              return `
+                <div class="unit-item">
+                  <span class="font-bold text-slate-700 flex items-center gap-2"><span>${icon}</span><span>${escapeHtml(a.label)}</span>${maxTag}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="status-pill status-missing text-xs">❌ ค้างส่ง</span>
+                    <span class="status-pill status-missing min-w-[60px]">${scoreDisplay}</span>
+                  </div>
+                </div>`;
+            } else {
+              const scoreDisplay = maxVal !== null ? `เต็ม ${maxVal}` : '-';
+              return `
+                <div class="unit-item">
+                  <span class="font-semibold text-slate-600 flex items-center gap-2"><span>${icon}</span><span>${escapeHtml(a.label)}</span>${maxTag}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="status-pill status-upcoming text-xs">⏳ ยังไม่เริ่ม</span>
+                    <span class="status-pill status-upcoming min-w-[60px]">${scoreDisplay}</span>
+                  </div>
+                </div>`;
+            }
+          }).join('');
+
+          const unitSumLabel = unitHasMax
+            ? `รวม ${unitHasAny ? unitSum : 0} / ${unitMaxSum} คะแนน`
+            : (unitHasAny ? `รวม ${unitSum} คะแนน` : 'ยังไม่กำหนดคะแนนเต็ม');
+          const unitTitle = items[0]?.unitTitle ? ` ${items[0].unitTitle}` : '';
+
+          return `
+            <div class="unit-card sheen-card">
+              <div class="topic-banner ${meta.bannerClass} px-4 py-3.5 text-white">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="font-extrabold text-base flex items-center gap-2">
+                    <span class="text-xl">${meta.emoji}</span>
+                    <span>หน่วยที่ ${u}${escapeHtml(unitTitle)}</span>
+                  </div>
+                  <span class="text-xs font-bold bg-white/25 backdrop-blur-sm px-3 py-1 rounded-full">${unitSumLabel}</span>
+                </div>
+              </div>
+              <div class="py-1">${itemsHtml}</div>
+            </div>`;
+        }).join('');
+
+        return `
+          <div class="glass-card overflow-hidden">
+            <div class="topic-banner banner-student-profile sheen-card px-5 sm:px-6 py-5 text-white">
+              <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div class="flex items-center gap-4">
+                  <div class="w-16 h-16 rounded-2xl bg-white/25 backdrop-blur-md flex items-center justify-center text-3xl shadow-inner shrink-0">${avatar}</div>
+                  <div>
+                    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">${escapeHtml(student.name)}</h2>
+                    <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                      <span class="px-3 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-white text-indigo-900 shadow-sm">🏫 ห้อง ${escapeHtml(student.classLabel)}</span>
+                      <span class="px-3 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-white/25 text-white">🔢 เลขที่ ${student.no}</span>
+                      <span class="px-3 py-0.5 rounded-full text-xs sm:text-sm font-bold bg-white/25 text-white">🪪 รหัส ${escapeHtml(student.studentId)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2.5 flex-wrap no-print">
+                  <button type="button" class="soft-btn soft-btn-white btn-copy-student">📋 คัดลอกสรุป (LINE)</button>
+                  ${isModal ? '' : '<button type="button" class="soft-btn soft-btn-print btn-print-report">🖨️ พิมพ์ / บันทึก PDF</button>'}
+                </div>
+              </div>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="kpi-box sheen-card">
+                  <div class="kpi-accent-bar kpi-bar-emerald"></div>
+                  <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">ส่งงานแล้ว</span><span class="text-2xl">✅</span></div>
+                  <div class="text-3xl font-extrabold text-emerald-600 mt-1">${st.submitted} / ${st.activeTotal}</div>
+                  <div class="text-xs text-slate-500 mt-1">จากงานที่เปิดกรอกคะแนนแล้ว</div>
+                </div>
+                <div class="kpi-box sheen-card">
+                  <div class="kpi-accent-bar ${st.missing > 0 ? 'kpi-bar-rose' : 'kpi-bar-emerald'}"></div>
+                  <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">งานค้างส่ง</span><span class="text-2xl">${st.missing > 0 ? '📌' : '🏆'}</span></div>
+                  <div class="text-3xl font-extrabold ${st.missing > 0 ? 'text-rose-600' : 'text-emerald-600'} mt-1">${st.missing} ชิ้น</div>
+                  <div class="text-xs text-slate-500 mt-1">${st.missing > 0 ? 'ควรติดตามส่งงานให้ครบ' : 'ส่งครบเรียบร้อย เก่งมาก!'}</div>
+                </div>
+                <div class="kpi-box sheen-card">
+                  <div class="kpi-accent-bar kpi-bar-violet"></div>
+                  <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">คะแนนรวมปัจจุบัน</span><span class="text-2xl">⭐</span></div>
+                  <div class="text-3xl font-extrabold text-indigo-700 mt-1">${st.totalScore}${st.activeMaxScore > 0 ? ` / ${st.activeMaxScore}` : ''}</div>
+                  <div class="text-xs text-slate-500 mt-1">${st.definedMaxScore > 0 ? `คะแนนเต็มทั้งเทอม ${st.definedMaxScore} คะแนน` : 'รวมทุกหน่วยที่ตรวจแล้ว'}</div>
+                </div>
+              </div>
+
+              <div class="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80">
+                <div class="flex justify-between items-center text-sm font-bold text-slate-700 mb-2">
+                  <span>🚀 ความคืบหน้าการส่งงาน (เฉพาะงานที่เปิดรับแล้ว)</span>
+                  <span class="text-indigo-700">${st.pct}%</span>
+                </div>
+                <div class="h-3.5 bg-slate-200/80 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-500 to-sky-500 transition-all duration-500" style="width: ${st.pct}%"></div>
+                </div>
+              </div>
+
+              ${alertHtml}
+
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">${unitsHtml}</div>
+            </div>
+          </div>`;
+      }
+
+      function bindReportCardActions(container, student) {
+        const copyBtn = container.querySelector('.btn-copy-student');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', () => {
+            const st = getStudentStats(student);
+            const lines = [
+              `📋 สรุปการส่งงานวิชาวิทยาศาสตร์ ป.5 (เทอม 2/2569)`,
+              `ชื่อ: ${student.name} (${student.classLabel} เลขที่ ${student.no})`,
+              `รหัสประจำตัว: ${student.studentId}`,
+              `ส่งแล้ว: ${st.submitted}/${st.activeTotal} ชิ้น | คะแนนรวม: ${st.totalScore}${st.activeMaxScore > 0 ? `/${st.activeMaxScore}` : ''} คะแนน`
+            ];
+            if (st.missing > 0) {
+              lines.push(`⚠️ ค้างส่ง (${st.missing} ชิ้น): ${st.missingItems.map(a => `${a.unitName}-${a.label}`).join(', ')}`);
+            } else {
+              lines.push(`✅ ส่งงานครบทุกชิ้นที่เปิดรับแล้ว`);
+            }
+            copyToClipboard(lines.join('\n'), 'คัดลอกสรุปคะแนนแล้ว!', 'พร้อมนำไปวางส่งในกลุ่ม LINE ได้เลยครับ');
+          });
+        }
+        const printBtn = container.querySelector('.btn-print-report');
+        if (printBtn) printBtn.addEventListener('click', () => window.print());
+      }
+
+      function selectStudent(student) {
+        state.selectedStudentKey = studentKey(student);
+        els.studentSearchInput.value = `${student.studentId} ${student.name}`;
+        els.btnClearStudentSearch.classList.remove('hidden');
+        els.studentReportContainer.innerHTML = buildStudentReportHtml(student, false);
+        bindReportCardActions(els.studentReportContainer, student);
+      }
+
+      function getFilteredTeacherStudents() {
+        const q = state.teacherSearch.trim().toLowerCase();
+        return DATA.students.filter(s => {
+          if (state.teacherClass !== 'all' && s.classId !== state.teacherClass) return false;
+          if (q) {
+            const match = s.name.toLowerCase().includes(q) || s.studentId.toLowerCase().includes(q) || String(s.no) === q;
+            if (!match) return false;
+          }
+          const st = getStudentStats(s);
+          if (state.teacherStatus === 'missing' && st.missing === 0) return false;
+          if (state.teacherStatus === 'complete' && (st.missing > 0 || st.activeTotal === 0)) return false;
+          if (state.teacherStatus === 'none' && st.submitted > 0) return false;
+          if (state.teacherMissingItem !== 'all') {
+            const activeSet = state.activeAssignmentsByClass[s.classId] || new Set();
+            if (!activeSet.has(state.teacherMissingItem) || hasScore(s.scores[state.teacherMissingItem])) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderTeacherView() {
+        const classScope = state.teacherClass === 'all'
+          ? DATA.students
+          : DATA.students.filter(s => s.classId === state.teacherClass);
+
+        let totalActiveSlots = 0, totalSubmittedSlots = 0, studentsWithMissing = 0, sumScores = 0;
+        classScope.forEach(s => {
+          const st = getStudentStats(s);
+          totalActiveSlots += st.activeTotal;
+          totalSubmittedSlots += st.submitted;
+          if (st.missing > 0) studentsWithMissing++;
+          sumScores += st.totalScore;
+        });
+
+        const submitRate = totalActiveSlots > 0 ? Math.round((totalSubmittedSlots / totalActiveSlots) * 100) : 0;
+        const avgScore = classScope.length > 0 ? (sumScores / classScope.length).toFixed(1) : '0.0';
+        const scopeLabel = state.teacherClass === 'all'
+          ? 'ทุกห้อง (ป.5/1 - ป.5/7)'
+          : (DATA.classes.find(c => c.id === state.teacherClass)?.label || state.teacherClass);
+
+        els.teacherKpis.innerHTML = `
+          <div class="kpi-box sheen-card">
+            <div class="kpi-accent-bar kpi-bar-sky"></div>
+            <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">นักเรียน (${escapeHtml(scopeLabel)})</span><span class="text-2xl">🧑‍🎓</span></div>
+            <div class="text-3xl font-extrabold text-sky-700 mt-1">${classScope.length} คน</div>
+            <div class="text-xs text-slate-500 mt-1">ข้อมูลสดจาก Google Sheets</div>
+          </div>
+          <div class="kpi-box sheen-card">
+            <div class="kpi-accent-bar kpi-bar-emerald"></div>
+            <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">อัตราการส่งงาน</span><span class="text-2xl">📈</span></div>
+            <div class="text-3xl font-extrabold text-emerald-600 mt-1">${submitRate}%</div>
+            <div class="text-xs text-slate-500 mt-1">${totalSubmittedSlots} / ${totalActiveSlots} ชิ้น (งานที่เปิดแล้ว)</div>
+          </div>
+          <div class="kpi-box sheen-card">
+            <div class="kpi-accent-bar ${studentsWithMissing > 0 ? 'kpi-bar-rose' : 'kpi-bar-emerald'}"></div>
+            <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">นักเรียนค้างส่งงาน</span><span class="text-2xl">${studentsWithMissing > 0 ? '⚠️' : '🎉'}</span></div>
+            <div class="text-3xl font-extrabold ${studentsWithMissing > 0 ? 'text-rose-600' : 'text-emerald-600'} mt-1">${studentsWithMissing} คน</div>
+            <div class="text-xs text-slate-500 mt-1">จากทั้งหมด ${classScope.length} คน</div>
+          </div>
+          <div class="kpi-box sheen-card">
+            <div class="kpi-accent-bar kpi-bar-amber"></div>
+            <div class="flex items-center justify-between"><span class="text-sm font-bold text-slate-500">คะแนนรวมเฉลี่ย</span><span class="text-2xl">⭐</span></div>
+            <div class="text-3xl font-extrabold text-amber-600 mt-1">${avgScore}</div>
+            <div class="text-xs text-slate-500 mt-1">คะแนนเฉลี่ยต่อคน</div>
+          </div>`;
+
+        const visibleAssignments = state.teacherUnit === 'all'
+          ? DATA.assignments
+          : DATA.assignments.filter(a => String(a.unit) === state.teacherUnit);
+
+        const showClassCol = state.teacherClass === 'all';
+        const fixedCols = showClassCol ? 4 : 3;
+
+        const unitGroups = [];
+        visibleAssignments.forEach(a => {
+          const last = unitGroups[unitGroups.length - 1];
+          if (last && last.unit === a.unit) {
+            last.count++;
+          } else {
+            const meta = UNIT_META[a.unit] || { thClass: 'th-info', emoji: '📘' };
+            const fullName = a.unitTitle ? `${meta.emoji} ${a.unitName} ${a.unitTitle}` : `${meta.emoji} ${a.unitName}`;
+            unitGroups.push({ unit: a.unit, name: fullName, thClass: meta.thClass, count: 1 });
+          }
+        });
+
+        const totalVisibleMax = visibleAssignments.reduce((acc, a) => acc + (hasMaxScore(a) ? Number(a.maxScore) : 0), 0);
+
+        els.teacherTableHead.innerHTML = `
+          <tr class="unit-header-row">
+            <th colspan="${fixedCols}" class="th-info">🧑‍🎓 ข้อมูลนักเรียน</th>
+            ${unitGroups.map(g => `<th colspan="${g.count}" class="${g.thClass}">${escapeHtml(g.name)}</th>`).join('')}
+            <th colspan="3" class="th-summary">🏆 สรุป</th>
+          </tr>
+          <tr class="sub-header-row">
+            ${showClassCol ? '<th>ห้อง</th>' : ''}
+            <th>ที่</th>
+            <th>รหัส</th>
+            <th class="col-name">ชื่อ-นามสกุล</th>
+            ${visibleAssignments.map(a => `<th>${escapeHtml(a.label)}${hasMaxScore(a) ? `<div class="th-max">(${a.maxScore})</div>` : ''}</th>`).join('')}
+            <th>ส่งแล้ว</th>
+            <th>ค้างส่ง</th>
+            <th>รวม${totalVisibleMax > 0 ? `<div class="th-max">(${totalVisibleMax})</div>` : ''}</th>
+          </tr>`;
+
+        const filtered = getFilteredTeacherStudents();
+        els.teacherTableMeta.textContent = `แสดง ${filtered.length} จาก ${classScope.length} คน`;
+
+        if (filtered.length === 0) {
+          els.teacherTableBody.innerHTML = `<tr><td colspan="${fixedCols + visibleAssignments.length + 3}" class="py-10 text-slate-500 font-semibold">😢 ไม่พบข้อมูลนักเรียนตามเงื่อนไขที่เลือก</td></tr>`;
+          return;
+        }
+
+        els.teacherTableBody.innerHTML = filtered.map(s => {
+          const st = getStudentStats(s);
+          const scoreCells = visibleAssignments.map(a => {
+            const val = s.scores[a.key];
+            const isActive = st.activeSet.has(a.key);
+            if (hasScore(val)) return `<td><span class="cell-badge cell-submitted">${escapeHtml(val)}</span></td>`;
+            if (isActive) return `<td><span class="cell-badge cell-missing">ค้าง</span></td>`;
+            return `<td><span class="cell-upcoming">-</span></td>`;
+          }).join('');
+
+          const missingBadge = st.missing > 0
+            ? `<span class="status-pill status-missing text-xs">${st.missing}</span>`
+            : `<span class="status-pill status-submitted text-xs">0</span>`;
+
+          return `
+            <tr data-key="${escapeHtml(studentKey(s))}">
+              ${showClassCol ? `<td><span class="px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">${escapeHtml(s.classLabel)}</span></td>` : ''}
+              <td class="font-semibold text-slate-600">${s.no}</td>
+              <td class="font-semibold text-slate-600">${escapeHtml(s.studentId)}</td>
+              <td class="col-name"><strong class="text-slate-800">${escapeHtml(s.name)}</strong></td>
+              ${scoreCells}
+              <td class="font-semibold">${st.submitted}/${st.activeTotal}</td>
+              <td>${missingBadge}</td>
+              <td><strong class="text-indigo-700">${st.totalScore}</strong></td>
+            </tr>`;
+        }).join('');
+
+        els.teacherTableBody.querySelectorAll('tr[data-key]').forEach(tr => {
+          tr.addEventListener('click', () => {
+            const found = DATA.students.find(s => studentKey(s) === tr.dataset.key);
+            if (found) openStudentModal(found);
+          });
+        });
+      }
+
+      function openStudentModal(student) {
+        els.studentModalBody.innerHTML = buildStudentReportHtml(student, true);
+        bindReportCardActions(els.studentModalBody, student);
+        els.studentModal.classList.remove('hidden');
+      }
+
+      function closeStudentModal() {
+        els.studentModal.classList.add('hidden');
+      }
+
+      function copyToClipboard(text, title, subtitle) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text)
+            .then(() => notifyToast('success', title, subtitle))
+            .catch(() => fallbackCopy(text, title, subtitle));
+        } else {
+          fallbackCopy(text, title, subtitle);
+        }
+      }
+
+      function fallbackCopy(text, title, subtitle) {
+        let ok = false;
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch {}
+
+        if (ok) {
+          notifyToast('success', title, subtitle);
+        } else if (window.Swal) {
+          window.Swal.fire({
+            title: title,
+            input: 'textarea',
+            inputValue: text,
+            inputAttributes: { readonly: true, rows: 8 },
+            confirmButtonText: 'ปิด',
+            confirmButtonColor: '#4f46e5'
+          });
+        }
+      }
+
+      function copyMissingListForLine() {
+        const filtered = getFilteredTeacherStudents().filter(s => getStudentStats(s).missing > 0);
+        if (filtered.length === 0) {
+          notifyDialog('info', 'ไม่มีงานค้างส่ง 🎉', 'นักเรียนในรายการที่เลือกส่งงานครบหมดทุกคนแล้วครับ!');
+          return;
+        }
+        const scopeLabel = state.teacherClass === 'all'
+          ? 'ป.5 ทุกห้อง'
+          : (DATA.classes.find(c => c.id === state.teacherClass)?.label || state.teacherClass);
+
+        const lines = [
+          `📢 แจ้งรายชื่อนักเรียนค้างส่งงาน วิชาวิทยาศาสตร์ ${scopeLabel} (เทอม 2/2569)`,
+          `อัปเดตข้อมูล: ${formatThaiDateTime(DATA.updatedAt)}`,
+          ''
+        ];
+        filtered.forEach(s => {
+          const st = getStudentStats(s);
+          const missingList = state.teacherMissingItem !== 'all'
+            ? st.missingItems.filter(a => a.key === state.teacherMissingItem)
+            : st.missingItems;
+          const prefix = state.teacherClass === 'all' ? `[${s.classLabel}] ` : '';
+          lines.push(`${prefix}เลขที่ ${s.no} ${s.name} — ค้าง: ${missingList.map(a => `${a.unitName}(${a.label})`).join(', ')}`);
+        });
+        lines.push('', `รวมค้างส่ง ${filtered.length} คน`);
+        copyToClipboard(lines.join('\n'), `คัดลอกรายชื่อค้างส่ง ${filtered.length} คนแล้ว!`, 'พร้อมวางแจ้งเตือนในกลุ่ม LINE');
+      }
+
+      function exportFilteredCsv() {
+        const filtered = getFilteredTeacherStudents();
+        const headers = ['ห้อง', 'ที่', 'เลขประจำตัว', 'เพศ', 'ชื่อ-นามสกุล',
+          ...DATA.assignments.map(a => `${a.unitName}-${a.label}${hasMaxScore(a) ? `(เต็ม ${a.maxScore})` : ''}`),
+          'ส่งแล้ว', 'ค้างส่ง', 'คะแนนรวม'
+        ];
+        const rows = [headers];
+        filtered.forEach(s => {
+          const st = getStudentStats(s);
+          rows.push([
+            s.classLabel, s.no, s.studentId, s.gender, s.name,
+            ...DATA.assignments.map(a => hasScore(s.scores[a.key]) ? s.scores[a.key] : ''),
+            st.submitted, st.missing, st.totalScore
+          ]);
+        });
+        const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `scores_${state.teacherClass}_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        notifyToast('success', 'ดาวน์โหลด CSV สำเร็จ!', `บันทึกข้อมูลจำนวน ${filtered.length} รายการ`);
+      }
+
+      // Apply loaded payload to UI
+      function applyLoadedData(payload, showSuccessPopup) {
+        DATA = payload;
+        computeActiveAssignments();
+        initHeader();
+        initClassSelectors();
+        renderTeacherView();
+        if (state.selectedStudentKey) {
+          const st = DATA.students.find(s => studentKey(s) === state.selectedStudentKey);
+          if (st) selectStudent(st);
+        }
+        hideLoading();
+        if (showSuccessPopup) {
+          notifyDialog('success', 'ซิงก์ข้อมูลสำเร็จ! 🎉', `อัปเดตคะแนนล่าสุดจาก Google Sheets ครบทั้งหมด ${DATA.students.length} คนเรียบร้อยแล้ว`);
+        }
+      }
+
+      // JSONP fallback when previewing outside Google Apps Script
+      function fetchSheetViaJsonp(spreadsheetId, sheetName, timeoutMs = 12000) {
+        return new Promise((resolve, reject) => {
+          const cbName = `__gsheetsCb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          const script = document.createElement('script');
+          let settled = false;
+          function cleanup() {
+            if (script.parentNode) script.parentNode.removeChild(script);
+            try { delete window[cbName]; } catch { window[cbName] = undefined; }
+          }
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true; cleanup(); reject(new Error('หมดเวลาเชื่อมต่อ Google Sheets'));
+          }, timeoutMs);
+          window[cbName] = (response) => {
+            if (settled) return;
+            settled = true; clearTimeout(timer); cleanup();
+            if (!response || response.status === 'error') { reject(new Error('Google Sheets ส่งกลับข้อผิดพลาด')); return; }
+            resolve(response);
+          };
+          script.onerror = () => {
+            if (settled) return;
+            settled = true; clearTimeout(timer); cleanup(); reject(new Error('เชื่อมต่อ Google Sheets ไม่สำเร็จ'));
+          };
+          const tqx = encodeURIComponent(`out:json;responseHandler:${cbName}`);
+          script.src = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=${tqx}&sheet=${encodeURIComponent(sheetName)}&_=${Date.now()}`;
+          document.head.appendChild(script);
+        });
+      }
+
+      // Primary data loader: uses google.script.run inside Apps Script, falls back to JSONP locally
+      function loadLiveData(showSuccessPopup) {
+        els.btnLiveSync.disabled = true;
+        showLoading('กำลังซิงก์ข้อมูลล่าสุด...', 'กำลังดึงคะแนนทั้ง 7 ห้อง (ป.5/1 - ป.5/7) จาก Google Sheets 🚀');
+
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(function (payload) {
+              els.btnLiveSync.disabled = false;
+              applyLoadedData(payload, showSuccessPopup);
+            })
+            .withFailureHandler(function (err) {
+              els.btnLiveSync.disabled = false;
+              hideLoading();
+              notifyDialog('error', 'ไม่สามารถโหลดข้อมูลได้', (err && err.message) ? err.message : 'กรุณาลองใหม่อีกครั้ง');
+            })
+            .getScoreData();
+          return;
+        }
+
+        // Local preview fallback via JSONP
+        Promise.all(
+          DATA.classes.map(cls => fetchSheetViaJsonp(DATA.spreadsheetId, cls.id).then(parsed => ({ cls, parsed })))
+        ).then(responses => {
+          const newStudents = [];
+          for (const { cls, parsed } of responses) {
+            const rows = parsed.table?.rows || [];
+            rows.forEach(row => {
+              const cells = row.c || [];
+              const noVal = cells[0]?.v;
+              const idVal = cells[1]?.f ?? cells[1]?.v;
+              const genderVal = cells[2]?.v;
+              const nameVal = cells[3]?.v;
+              if (!nameVal || String(nameVal).trim() === '' || String(nameVal).includes('ชื่อ-นามสกุล')) return;
+              const noInt = parseInt(noVal, 10);
+              if (Number.isNaN(noInt)) return;
+              let cleanId = (idVal !== null && idVal !== undefined) ? String(idVal).trim() : '';
+              if (/^\d{4}$/.test(cleanId)) cleanId = cleanId.padStart(5, '0');
+              const scores = {};
+              DATA.assignments.forEach(a => {
+                const c = cells[a.index];
+                const val = c ? (c.v !== null && c.v !== undefined ? c.v : null) : null;
+                scores[a.key] = val === '' ? null : val;
+              });
+              newStudents.push({
+                classId: cls.id,
+                classLabel: cls.label,
+                no: noInt,
+                studentId: cleanId,
+                gender: String(genderVal ?? '').trim(),
+                name: String(nameVal).trim().replace(/\s+/g, ' '),
+                scores
+              });
+            });
+          }
+          els.btnLiveSync.disabled = false;
+          applyLoadedData({ ...DATA, updatedAt: new Date().toISOString(), students: newStudents }, showSuccessPopup);
+        }).catch(err => {
+          els.btnLiveSync.disabled = false;
+          hideLoading();
+          notifyDialog('error', 'ไม่สามารถซิงก์ข้อมูลได้', err.message || 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต');
+        });
+      }
+
+      function bindEvents() {
+        els.modeTabs.forEach(tab => {
+          tab.addEventListener('click', () => {
+            state.mode = tab.dataset.mode;
+            els.modeTabs.forEach(t => {
+              const active = t.dataset.mode === state.mode;
+              t.classList.toggle('active', active);
+              t.setAttribute('aria-selected', String(active));
+            });
+            els.studentMode.classList.toggle('hidden', state.mode !== 'student');
+            els.teacherMode.classList.toggle('hidden', state.mode !== 'teacher');
+            if (state.mode === 'teacher') renderTeacherView();
+          });
+        });
+
+        els.studentSearchInput.addEventListener('input', renderStudentSuggestions);
+        els.studentSearchInput.addEventListener('focus', renderStudentSuggestions);
+        els.btnClearStudentSearch.addEventListener('click', () => {
+          els.studentSearchInput.value = '';
+          state.selectedStudentKey = null;
+          els.btnClearStudentSearch.classList.add('hidden');
+          renderStudentSuggestions();
+          els.studentSearchInput.focus();
+        });
+        els.studentClassFilter.addEventListener('change', () => {
+          state.studentClassFilter = els.studentClassFilter.value;
+          renderStudentSuggestions();
+        });
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest('#studentMode .glass-card')) els.studentSuggestions.classList.add('hidden');
+        });
+
+        els.teacherSearchInput.addEventListener('input', () => { state.teacherSearch = els.teacherSearchInput.value; renderTeacherView(); });
+        els.teacherUnitFilter.addEventListener('change', () => { state.teacherUnit = els.teacherUnitFilter.value; renderTeacherView(); });
+        els.teacherStatusFilter.addEventListener('change', () => { state.teacherStatus = els.teacherStatusFilter.value; renderTeacherView(); });
+        els.teacherMissingItemFilter.addEventListener('change', () => { state.teacherMissingItem = els.teacherMissingItemFilter.value; renderTeacherView(); });
+
+        els.btnCopyMissingList.addEventListener('click', copyMissingListForLine);
+        els.btnExportCsv.addEventListener('click', exportFilteredCsv);
+        els.btnLiveSync.addEventListener('click', () => loadLiveData(true));
+
+        els.btnCloseModal.addEventListener('click', closeStudentModal);
+        els.studentModal.addEventListener('click', (e) => { if (e.target === els.studentModal) closeStudentModal(); });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeStudentModal(); });
+      }
+
+      bindEvents();
+      loadLiveData(false);
+    })();
+  </script>
+</body>
+</html>
