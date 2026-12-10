@@ -32,6 +32,8 @@
     }
   };
 
+  const LAST_STUDENT_STORAGE_KEY = 'sci_p5_last_student';
+
   // App state
   const state = {
     mode: 'student',
@@ -66,6 +68,7 @@
     btnClearStudentSearch: document.getElementById('btnClearStudentSearch'),
     studentClassFilter: document.getElementById('studentClassFilter'),
     studentSuggestions: document.getElementById('studentSuggestions'),
+    studentClassRoster: document.getElementById('studentClassRoster'),
     studentReportContainer: document.getElementById('studentReportContainer'),
     quickClassPills: document.getElementById('quickClassPills'),
 
@@ -219,7 +222,27 @@
 
     const activeTotal = activeSet.size;
     const pct = activeTotal > 0 ? Math.min(100, Math.round((submitted / activeTotal) * 100)) : 100;
-    return { submitted, missing, activeTotal, totalScore, activeMaxScore, definedMaxScore, pct, missingItems, activeSet };
+    const scorePct = activeMaxScore > 0 ? Math.min(100, Math.round((totalScore / activeMaxScore) * 100)) : 0;
+    return { submitted, missing, activeTotal, totalScore, activeMaxScore, definedMaxScore, pct, scorePct, missingItems, activeSet };
+  }
+
+  function getGradeLevelInfo(scorePct, activeMaxScore) {
+    if (activeMaxScore <= 0) {
+      return { label: 'รอเริ่มเก็บคะแนน', badgeClass: 'bg-slate-100 text-slate-600 border-slate-200', barClass: 'from-slate-300 to-slate-400' };
+    }
+    if (scorePct >= 80) {
+      return { label: '🌟 ดีเยี่ยม (ระดับ 4)', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300', barClass: 'from-emerald-400 via-teal-500 to-sky-500' };
+    }
+    if (scorePct >= 70) {
+      return { label: '👍 ดี (ระดับ 3)', badgeClass: 'bg-sky-100 text-sky-800 border-sky-300', barClass: 'from-sky-400 to-indigo-500' };
+    }
+    if (scorePct >= 60) {
+      return { label: '📘 ปานกลาง (ระดับ 2)', badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-300', barClass: 'from-indigo-400 to-purple-500' };
+    }
+    if (scorePct >= 50) {
+      return { label: '💪 พอใช้ (ระดับ 1)', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300', barClass: 'from-amber-400 to-orange-500' };
+    }
+    return { label: '📌 ควรเร่งส่งงานเพิ่มเติม', badgeClass: 'bg-rose-100 text-rose-800 border-rose-300', barClass: 'from-rose-400 to-orange-500' };
   }
 
   // Render Header & Static Controls
@@ -253,8 +276,69 @@
       btn.addEventListener('click', () => {
         state.studentClassFilter = btn.dataset.quickClass;
         els.studentClassFilter.value = state.studentClassFilter;
-        els.studentSearchInput.focus();
-        renderStudentSuggestions();
+        renderStudentClassRoster();
+      });
+    });
+  }
+
+  function renderStudentClassRoster() {
+    if (!els.studentClassRoster) return;
+    if (state.studentClassFilter === 'all') {
+      els.studentClassRoster.classList.add('hidden');
+      els.studentClassRoster.innerHTML = '';
+      return;
+    }
+
+    const clsObj = DATA.classes.find(c => c.id === state.studentClassFilter);
+    const classStudents = DATA.students
+      .filter(s => s.classId === state.studentClassFilter)
+      .sort((a, b) => a.no - b.no);
+
+    const buttonsHtml = classStudents.map(s => {
+      const st = getStudentStats(s);
+      const badge = st.activeTotal === 0
+        ? ''
+        : st.missing === 0
+          ? '<span class="status-pill status-submitted text-[11px]">ครบ</span>'
+          : `<span class="status-pill status-missing text-[11px]">ค้าง ${st.missing}</span>`;
+      return `
+        <button type="button" class="roster-btn" data-roster-key="${escapeHtml(studentKey(s))}">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="roster-no">${s.no}</span>
+            <span class="font-bold text-sm truncate">${escapeHtml(s.name)}</span>
+          </span>
+          ${badge}
+        </button>
+      `;
+    }).join('');
+
+    els.studentClassRoster.innerHTML = `
+      <div class="glass-card sheen-card p-4 sm:p-5 no-print">
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <div class="font-extrabold text-indigo-950 flex items-center gap-2">
+            <span>📋</span>
+            <span>รายชื่อนักเรียนห้อง ${escapeHtml(clsObj ? clsObj.label : state.studentClassFilter)} (แตะเพื่อดูคะแนน)</span>
+          </div>
+          <button type="button" class="text-xs font-bold text-slate-500 hover:text-indigo-700 cursor-pointer" id="btnCloseRoster">✕ ปิดรายชื่อ</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          ${buttonsHtml}
+        </div>
+      </div>
+    `;
+    els.studentClassRoster.classList.remove('hidden');
+
+    const closeBtn = document.getElementById('btnCloseRoster');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        els.studentClassRoster.classList.add('hidden');
+      });
+    }
+
+    els.studentClassRoster.querySelectorAll('[data-roster-key]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const found = DATA.students.find(s => studentKey(s) === btn.dataset.rosterKey);
+        if (found) selectStudent(found);
       });
     });
   }
@@ -357,20 +441,31 @@
 
   function buildStudentReportHtml(student, isModal = false) {
     const st = getStudentStats(student);
+    const gradeInfo = getGradeLevelInfo(st.scorePct, st.activeMaxScore);
     const units = [5, 6, 7];
     const avatar = student.gender === 'ญ' ? '👧✨' : '👦🚀';
 
-    const alertHtml = st.activeTotal === 0
+    const missingChecklistHtml = st.activeTotal === 0
       ? `<div class="rounded-2xl p-4 bg-sky-50 border border-sky-200 text-sky-900 flex items-start gap-3">
            <span class="text-xl">ℹ️</span>
            <div class="text-sm sm:text-base">ห้อง ${escapeHtml(student.classLabel)} ยังไม่มีการบันทึกคะแนนในระบบ</div>
          </div>`
       : st.missing > 0
-        ? `<div class="rounded-2xl p-4 bg-rose-50 border-2 border-rose-200 text-rose-900 flex items-start gap-3 shadow-sm">
-            <span class="text-xl">⚠️</span>
-            <div class="text-sm sm:text-base">
-              <strong class="font-extrabold">งานที่ยังค้างส่ง (${st.missing} ชิ้น):</strong>
-              ${st.missingItems.map(a => `${escapeHtml(a.unitName)} (${escapeHtml(a.label)})`).join(', ')}
+        ? `<div class="missing-checklist-card">
+            <div class="flex items-center justify-between gap-2 flex-wrap mb-2.5">
+              <div class="font-extrabold text-rose-900 flex items-center gap-2 text-base">
+                <span>🚨</span>
+                <span>เช็กลิสต์งานที่ต้องรีบส่ง (${st.missing} ชิ้น)</span>
+              </div>
+              <span class="text-xs font-bold text-rose-700 bg-white/80 px-2.5 py-1 rounded-full border border-rose-200">
+                รีบส่งให้ครบนะ!
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${st.missingItems.map(a => {
+                const icon = UNIT_META[a.unit]?.itemIcons?.[a.label] || '📌';
+                return `<span class="missing-task-pill"><span>${icon}</span><span>${escapeHtml(a.unitName)}: ${escapeHtml(a.label)}</span></span>`;
+              }).join('')}
             </div>
           </div>`
         : `<div class="rounded-2xl p-4 bg-emerald-50 border-2 border-emerald-200 text-emerald-900 flex items-start gap-3 shadow-sm">
@@ -489,7 +584,8 @@
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-2.5 flex-wrap no-print">
+            <div class="flex items-center gap-2 flex-wrap no-print">
+              <button type="button" class="soft-btn soft-btn-white btn-share-student" title="คัดลอกลิงก์ตรงของนักเรียนคนนี้">🔗 แชร์ลิงก์เฉพาะคนนี้</button>
               <button type="button" class="soft-btn soft-btn-white btn-copy-student">📋 คัดลอกสรุป (LINE)</button>
               ${isModal ? '' : '<button type="button" class="soft-btn soft-btn-print btn-print-report">🖨️ พิมพ์ / บันทึก PDF</button>'}
             </div>
@@ -497,6 +593,9 @@
         </div>
 
         <div class="p-5 sm:p-6 space-y-5">
+          <!-- Urgent Missing Checklist Card pinned at top -->
+          ${missingChecklistHtml}
+
           <!-- KPI Row -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="kpi-box sheen-card">
@@ -530,18 +629,31 @@
             </div>
           </div>
 
-          <!-- Progress Bar -->
-          <div class="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80">
-            <div class="flex justify-between items-center text-sm font-bold text-slate-700 mb-2">
-              <span>🚀 ความคืบหน้าการส่งงาน (เฉพาะงานที่เปิดรับแล้ว)</span>
-              <span class="text-indigo-700">${st.pct}%</span>
+          <!-- Progress & Score % Bars -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80">
+              <div class="flex justify-between items-center text-sm font-bold text-slate-700 mb-2">
+                <span>🚀 ความคืบหน้าการส่งงาน</span>
+                <span class="text-indigo-700">${st.submitted}/${st.activeTotal} ชิ้น (${st.pct}%)</span>
+              </div>
+              <div class="h-3.5 bg-slate-200/80 rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-500 to-sky-500 transition-all duration-500" style="width: ${st.pct}%"></div>
+              </div>
             </div>
-            <div class="h-3.5 bg-slate-200/80 rounded-full overflow-hidden">
-              <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-teal-500 to-sky-500 transition-all duration-500" style="width: ${st.pct}%"></div>
+
+            <div class="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/80">
+              <div class="flex justify-between items-center gap-2 flex-wrap text-sm font-bold text-slate-700 mb-2">
+                <span>🎯 คะแนนที่ได้เทียบคะแนนเต็ม</span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="text-indigo-700">${st.totalScore}${st.activeMaxScore > 0 ? `/${st.activeMaxScore} (${st.scorePct}%)` : ''}</span>
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold border ${gradeInfo.badgeClass}">${gradeInfo.label}</span>
+                </span>
+              </div>
+              <div class="h-3.5 bg-slate-200/80 rounded-full overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r ${gradeInfo.barClass} transition-all duration-500" style="width: ${st.activeMaxScore > 0 ? st.scorePct : 0}%"></div>
+              </div>
             </div>
           </div>
-
-          ${alertHtml}
 
           <!-- Unit Cards Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -552,7 +664,23 @@
     `;
   }
 
+  function buildStudentShareUrl(student) {
+    const base = window.location.origin && window.location.origin !== 'null'
+      ? `${window.location.origin}${window.location.pathname}`
+      : window.location.href.split('?')[0];
+    const idParam = student.studentId || `${student.classId}-${student.no}`;
+    return `${base}?id=${encodeURIComponent(idParam)}`;
+  }
+
   function bindReportCardActions(container, student) {
+    const shareBtn = container.querySelector('.btn-share-student');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', () => {
+        const url = buildStudentShareUrl(student);
+        copyToClipboard(url, 'คัดลอกลิงก์เฉพาะคนนี้แล้ว!', `${student.name} — เปิดปุ๊บเจอหน้าคะแนนทันที`);
+      });
+    }
+
     const copyBtn = container.querySelector('.btn-copy-student');
     if (copyBtn) {
       copyBtn.addEventListener('click', () => {
@@ -578,12 +706,48 @@
     }
   }
 
-  function selectStudent(student) {
+  function selectStudent(student, savePreference = true) {
     state.selectedStudentKey = studentKey(student);
     els.studentSearchInput.value = `${student.studentId} ${student.name}`;
     els.btnClearStudentSearch.classList.remove('hidden');
+    if (els.studentClassRoster) els.studentClassRoster.classList.add('hidden');
     els.studentReportContainer.innerHTML = buildStudentReportHtml(student, false);
     bindReportCardActions(els.studentReportContainer, student);
+
+    if (savePreference) {
+      try {
+        localStorage.setItem(LAST_STUDENT_STORAGE_KEY, state.selectedStudentKey);
+      } catch {}
+      if (window.location.protocol !== 'file:' && window.history && window.history.replaceState) {
+        const nextUrl = `?id=${encodeURIComponent(student.studentId || `${student.classId}-${student.no}`)}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+    }
+  }
+
+  function resolveInitialStudent() {
+    if (!DATA.students || DATA.students.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const idQuery = (params.get('id') || '').trim();
+
+    let found = null;
+    if (idQuery) {
+      found = DATA.students.find(s =>
+        s.studentId === idQuery || `${s.classId}-${s.no}` === idQuery
+      );
+    }
+
+    if (!found) {
+      let savedKey = null;
+      try { savedKey = localStorage.getItem(LAST_STUDENT_STORAGE_KEY); } catch {}
+      if (savedKey) {
+        found = DATA.students.find(s => studentKey(s) === savedKey);
+      }
+    }
+
+    if (found) {
+      selectStudent(found, false);
+    }
   }
 
   // ===== TEACHER MODE =====
@@ -1154,8 +1318,11 @@
       renderTeacherView();
       if (state.selectedStudentKey) {
         const st = DATA.students.find(s => studentKey(s) === state.selectedStudentKey);
-        if (st) selectStudent(st);
+        if (st) selectStudent(st, false);
+      } else {
+        resolveInitialStudent();
       }
+      renderStudentClassRoster();
       if (!silent) {
         hideLoading();
         notifyDialog('success', 'ซิงก์ข้อมูลสำเร็จ! 🎉', `อัปเดตคะแนนล่าสุดจาก Google Sheets ครบทั้งหมด ${newStudents.length} คนเรียบร้อยแล้ว`);
@@ -1217,12 +1384,17 @@
       els.studentSearchInput.value = '';
       state.selectedStudentKey = null;
       els.btnClearStudentSearch.classList.add('hidden');
+      try { localStorage.removeItem(LAST_STUDENT_STORAGE_KEY); } catch {}
+      if (window.location.protocol !== 'file:' && window.history && window.history.replaceState && window.location.search) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
       renderStudentSuggestions();
       els.studentSearchInput.focus();
     });
 
     els.studentClassFilter.addEventListener('change', () => {
       state.studentClassFilter = els.studentClassFilter.value;
+      renderStudentClassRoster();
       renderStudentSuggestions();
     });
 
@@ -1271,6 +1443,7 @@
   initClassSelectors();
   bindEvents();
   renderTeacherView();
+  resolveInitialStudent();
 
   setTimeout(() => {
     hideLoading();
