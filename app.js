@@ -1122,7 +1122,10 @@
           const cleanName = String(nameVal).trim().replace(/\s+/g, ' ');
           let cleanId = (idVal !== null && idVal !== undefined) ? String(idVal).trim() : '';
           if (!cleanId) {
-            cleanId = idByClassName.get(`${cls.id}__${cleanName}`) || idByClassNo.get(`${cls.id}__${noInt}`) || '';
+            cleanId = idByClassName.get(`${cls.id}__${cleanName}`)
+              || idByClassNo.get(`${cls.id}__${noInt}`)
+              || (window.LEADING_ZERO_IDS && window.LEADING_ZERO_IDS[`${cls.id}_${noInt}`])
+              || '';
           } else if (/^\d{4}$/.test(cleanId)) {
             cleanId = cleanId.padStart(5, '0');
           }
