@@ -34,6 +34,22 @@
 
   const LAST_STUDENT_STORAGE_KEY = 'sci_p5_last_student';
 
+  // Worksheet PDFs mapped to assignment keys (files stored in ใบงาน/ folder)
+  const WORKSHEETS = {
+    u5_pair: { unit: 5, unitName: 'หน่วยที่ 5', label: 'คู่', title: 'ใบงานคู่ วัฏจักรน้ำ', file: 'ใบงานคู่น.5(วัฏจักรน้ำ).pdf' },
+    u5_solo: { unit: 5, unitName: 'หน่วยที่ 5', label: 'เดี่ยว', title: 'ใบงานเดี่ยว หยาดน้ำฟ้า', file: 'ใบงานเดี่ยวน.5(หยาดน้ำฟ้า).pdf' },
+    u6_solo: { unit: 6, unitName: 'หน่วยที่ 6', label: 'เดี่ยว', title: 'ใบงานเดี่ยว ดาวฤกษ์ ดาวเคราะห์', file: 'ใบงานเดี่ยวน.6(ดาวฤกษ์ ดาวเคราะห์).pdf' }
+  };
+
+  function getWorksheetUrl(ws) {
+    if (!ws || !ws.file) return '#';
+    const rel = encodeURI(`ใบงาน/${ws.file}`);
+    if (window.location.hostname && window.location.hostname.endsWith('vercel.app')) {
+      return `https://nattapongchaiy-cpu.github.io/sci-p5-scores/${rel}`;
+    }
+    return rel;
+  }
+
   // App state
   const state = {
     mode: 'student',
@@ -70,6 +86,7 @@
     studentSuggestions: document.getElementById('studentSuggestions'),
     studentClassRoster: document.getElementById('studentClassRoster'),
     studentReportContainer: document.getElementById('studentReportContainer'),
+    worksheetLibraryContainer: document.getElementById('worksheetLibraryContainer'),
     quickClassPills: document.getElementById('quickClassPills'),
 
     teacherClassPills: document.getElementById('teacherClassPills'),
@@ -464,7 +481,11 @@
             <div class="flex flex-wrap gap-2">
               ${st.missingItems.map(a => {
                 const icon = UNIT_META[a.unit]?.itemIcons?.[a.label] || '📌';
-                return `<span class="missing-task-pill"><span>${icon}</span><span>${escapeHtml(a.unitName)}: ${escapeHtml(a.label)}</span></span>`;
+                const ws = WORKSHEETS[a.key];
+                const wsBtn = ws
+                  ? `<a href="${escapeHtml(getWorksheetUrl(ws))}" target="_blank" rel="noopener noreferrer" class="ws-inline-btn" title="${escapeHtml(ws.title)}">📄 เปิดใบงาน</a>`
+                  : '';
+                return `<span class="missing-task-pill"><span>${icon}</span><span>${escapeHtml(a.unitName)}: ${escapeHtml(a.label)}</span>${wsBtn}</span>`;
               }).join('')}
             </div>
           </div>`
@@ -491,6 +512,10 @@
         }
         const icon = meta.itemIcons[a.label] || '📌';
         const maxTag = maxVal !== null ? `<span class="text-xs font-semibold text-slate-400">(เต็ม ${maxVal})</span>` : '';
+        const ws = WORKSHEETS[a.key];
+        const wsLink = ws
+          ? `<a href="${escapeHtml(getWorksheetUrl(ws))}" target="_blank" rel="noopener noreferrer" class="ws-inline-btn no-print" title="${escapeHtml(ws.title)}">📄 ใบงาน</a>`
+          : '';
 
         if (hasScore(val)) {
           unitHasAny = true;
@@ -499,10 +524,11 @@
           const scoreDisplay = maxVal !== null ? `${escapeHtml(val)} / ${maxVal}` : escapeHtml(val);
           return `
             <div class="unit-item">
-              <span class="font-bold text-slate-700 flex items-center gap-2">
+              <span class="font-bold text-slate-700 flex items-center gap-1.5 flex-wrap">
                 <span>${icon}</span>
                 <span>${escapeHtml(a.label)}</span>
                 ${maxTag}
+                ${wsLink}
               </span>
               <div class="flex items-center gap-2">
                 <span class="status-pill status-submitted text-xs">✅ ส่งแล้ว</span>
@@ -514,10 +540,11 @@
           const scoreDisplay = maxVal !== null ? `- / ${maxVal}` : '-';
           return `
             <div class="unit-item">
-              <span class="font-bold text-slate-700 flex items-center gap-2">
+              <span class="font-bold text-slate-700 flex items-center gap-1.5 flex-wrap">
                 <span>${icon}</span>
                 <span>${escapeHtml(a.label)}</span>
                 ${maxTag}
+                ${wsLink}
               </span>
               <div class="flex items-center gap-2">
                 <span class="status-pill status-missing text-xs">❌ ค้างส่ง</span>
@@ -529,10 +556,11 @@
           const scoreDisplay = maxVal !== null ? `เต็ม ${maxVal}` : '-';
           return `
             <div class="unit-item">
-              <span class="font-semibold text-slate-600 flex items-center gap-2">
+              <span class="font-semibold text-slate-600 flex items-center gap-1.5 flex-wrap">
                 <span>${icon}</span>
                 <span>${escapeHtml(a.label)}</span>
                 ${maxTag}
+                ${wsLink}
               </span>
               <div class="flex items-center gap-2">
                 <span class="status-pill status-upcoming text-xs">⏳ ยังไม่เริ่ม</span>
@@ -1437,12 +1465,54 @@
     });
   }
 
+  function renderWorksheetLibrary() {
+    if (!els.worksheetLibraryContainer) return;
+    const entries = Object.entries(WORKSHEETS);
+    if (entries.length === 0) {
+      els.worksheetLibraryContainer.innerHTML = '';
+      return;
+    }
+
+    const cardsHtml = entries.map(([key, ws]) => {
+      const meta = UNIT_META[ws.unit] || { emoji: '📘', itemIcons: {} };
+      const icon = meta.itemIcons?.[ws.label] || '📄';
+      return `
+        <a href="${escapeHtml(getWorksheetUrl(ws))}" target="_blank" rel="noopener noreferrer" class="ws-library-card">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-2xl shrink-0">${icon}</div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-indigo-600">${escapeHtml(ws.unitName)} • งาน${escapeHtml(ws.label)}</div>
+              <div class="font-extrabold text-slate-800 text-sm sm:text-base truncate">${escapeHtml(ws.title)}</div>
+            </div>
+          </div>
+          <span class="px-3 py-1.5 rounded-xl bg-sky-500 text-white text-xs font-bold shrink-0 shadow-sm">📄 เปิด PDF</span>
+        </a>
+      `;
+    }).join('');
+
+    els.worksheetLibraryContainer.innerHTML = `
+      <div class="glass-card sheen-card overflow-hidden">
+        <div class="topic-banner banner-unit-5 px-5 py-3.5 text-white flex items-center justify-between flex-wrap gap-2">
+          <div class="font-extrabold text-base flex items-center gap-2">
+            <span>📚</span>
+            <span>คลังใบงานวิทยาศาสตร์ ป.5 (ดาวน์โหลด PDF สำหรับนักเรียนที่ค้างส่ง)</span>
+          </div>
+          <span class="text-xs font-bold bg-white/25 px-3 py-1 rounded-full">${entries.length} ใบงาน</span>
+        </div>
+        <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-3 gap-3">
+          ${cardsHtml}
+        </div>
+      </div>
+    `;
+  }
+
   // Bootstrap with smooth Loading Overlay reveal
   computeActiveAssignments();
   initHeader();
   initClassSelectors();
   bindEvents();
   renderTeacherView();
+  renderWorksheetLibrary();
   resolveInitialStudent();
 
   setTimeout(() => {
